@@ -1,0 +1,47 @@
+name: Build and deploy
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable with wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      # Trunk's post_build hook runs `python tools/post_minify.py`.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Trunk
+        run: cargo install trunk --locked
+
+      - name: Build static list view
+        run: python3 tools/gen_static.py
+
+      # Trunk runs wasm-opt -Oz itself (data-wasm-opt="z" in index.html).
+      - name: Build release bundle
+        run: trunk build --release
+
+      - name: Check size budgets
+        run: python3 tools/check_budget.py
+
+      # Deploys only when the Cloudflare secrets are set on the repository.
+      - name: Deploy to Cloudflare Pages
+        if: github.event_name == 'push' && env.CF_TOKEN != ''
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=ciel-canvas

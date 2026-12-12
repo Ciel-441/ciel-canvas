@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Ciel — Developer</title>
+  <meta name="description" content="Developer. I design it, build the front and the back, then try to break all three." />
+  <meta property="og:title" content="Ciel — Developer" />
+  <meta property="og:description" content="Developer. I design it, build the front and the back, then try to break all three." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="/assets/og.png" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230B0D14'/%3E%3Crect x='7' y='3' width='2' height='10' fill='%239CC3FF'/%3E%3C/svg%3E" />
+  <script>document.documentElement.classList.add('has-js');</script>
+  <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
+  <link data-trunk rel="copy-dir" href="assets" />
+  <link data-trunk rel="copy-file" href="_headers" />
+  <link data-trunk rel="css" href="style.css" />
+  <link data-trunk rel="rust" data-wasm-opt="z" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0B0D14;
+      color: #EEF0F5;
+      font-family: 'Geist', system-ui, -apple-system, sans-serif;
+    }
+    #gl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+      cursor: grab;
+    }
+    #load-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 1px;
+      width: 100%;
+      background: #9CC3FF;
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      opacity: 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+    #overlay-root {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    #a11y-root {
+      position: fixed;
+      z-index: 3;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    html:not(.has-js) #list-view {
+      display: block !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="load-bar" aria-hidden="true"></div>
+  <canvas id="gl-canvas" aria-hidden="true"></canvas>
+  <div id="overlay-root"></div>
+  <div id="a11y-root"></div>
+  <main id="list-view" class="list-view" tabindex="-1" hidden>
+<div class="lv-inner">
+<p id="no-webgl-note" class="lv-note" hidden>This browser can't draw the canvas, so here is everything as a page</p>
+<div class="lv-topbar"><button id="list-to-canvas-btn" class="hud-list-btn" type="button" style="position:static"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>Canvas view</span></button></div>
+<header><h1 class="lv-hero-name">Ciel</h1>
+<p class="lv-hero-tag">Developer. I design it, build the front and the back, then try to break all three.</p></header>
+<section class="lv-section" id="lv-about">
+<div class="panel-eyebrow-row"><div class="lv-eyebrow">About</div></div>
+<h2 class="lv-h2"><a class="lv-item-link" data-slug="about" href="#/about">Ciel</a></h2>
+<p class="lv-p">I&#x27;m a developer who works across the whole stack: interface design, frontend, backend and data. My favourite part is the edge: the input nobody expected, the platform that behaves differently, the bug that only shows up on the third run.</p>
+<p class="lv-p">My GitHub bio says &quot;4th wall breaker&quot;. The picture frame at the bottom of this canvas is what that means to me.</p>
+<dl class="lv-facts">
+<div class="fact-row"><dt class="fact-label">Based in</dt><dd class="fact-val">West Bengal, India</dd></div>
+<div class="fact-row"><dt class="fact-label">Open to</dt><dd class="fact-val">Internships · jobs · freelance work</dd></div>
+</dl>
+<div class="lv-links">
+<a class="panel-link" href="https://github.com/Ciel-441" target="_blank" rel="noopener noreferrer"><span>GitHub</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
+<a class="panel-link" href="mailto:aishaganguly099@gmail.com"><span>Email</span></a>
+</div>
+</section>
+<section class="lv-section" id="lv-salivo">
+<div class="panel-eyebrow-row"><div class="lv-eyebrow">Language · 2 of 8</div></div>
+<h2 class="lv-h2"><a class="lv-item-link" data-slug="salivo" href="#/salivo">Salivo</a></h2>
+<p class="lv-p">Salivo is a programming language with its own compiler, written in Salivo itself: the compiler builds itself, and every change has to rebuild it bit for bit. It ships as an SDK for Windows, Linux (x64 and arm64) and macOS (arm64), with a VS Code extension, a language server, a formatter, a linter and a package manager.</p>
+<p class="lv-p">Memory is managed without a garbage collector: the compiler works out who owns each value and frees it when its scope ends, and Drop runs on every path, early returns included.</p>
+<p class="lv-p">Its standard library covers web servers, databases (PostgreSQL, MySQL, SQLite), a browser UI toolkit compiled to WebAssembly, and a 2D and 3D game engine.</p>
+<dl class="lv-facts">
+<div class="fact-row"><dt class="fact-label">Role</dt><dd class="fact-val">Core maintainer: edge cases, bug finding and triage</dd></div>
+<div class="fact-row"><dt class="fact-label">Built by</dt><dd class="fact-val">Serion (lead) · Ciel</dd></div>
+<div class="fact-row"><dt class="fact-label">Version</dt><dd class="fact-val">1.1.29</dd></div>
+<div class="fact-row"><dt class="fact-label">Platforms</dt><dd class="fact-val">Windows x64 · Linux x64, arm64 · macOS arm64</dd></div>
+<div class="fact-row"><dt class="fact-label">Stack</dt><dd class="fact-val">Salivo · Rust · C · LLVM</dd></div>
+</dl>
+<div class="lv-links">
+<a class="panel-link" href="https://salivo.pages.dev" target="_blank" rel="noopener noreferrer"><span>Website</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
+<a class="panel-link" href="https://github.com/Serion89/Salivo" target="_blank" rel="noopener noreferrer"><span>SDK and installers</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
+<a class="panel-link" href="https://github.com/Serion89/salivo-compiler" target="_blank" rel="noopener noreferrer"><span>Compiler repository</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
+</div>
+<h3 class="lv-h3">My part</h3>
+<p class="lv-p">I try to break the compiler: odd inputs, programs that should fail but don&#x27;t, behaviour that differs between Windows, Linux and macOS. When something breaks I cut it down to the smallest program that still fails and trace it to the cause. Then I write a regression test so it stays fixed, for example the bootstrap smoke test that checks a Rust-built compiler can still build Salivo&#x27;s own compiler.</p>
+<p class="lv-p">Most of what I found were strings that were never freed, each in a different way:</p>
+<p class="lv-p">A string passed only to a reader such as s:int, s:trim or s:upper was freed by neither side, because the reader&#x27;s flags said the string escaped. One test leaked 600 allocations.</p>
+<p class="lv-p">Strings built in a long loop kept every intermediate copy until the allocator ran out of memory and crashed.</p>
+<p class="lv-p">Strings the runtime hands back (debug text, database column names, async I/O text) came from an allocator the compiler could not free.</p>
+<p class="lv-p">Runtime calls such as file reads, graphics info and shader logs leaked their result on the success path and on the empty and error paths. The fix came with a gate that makes 100,000 calls and checks the heap stays flat.</p>
+<h3 class="lv-h3">It compiles itself</h3>
+<p class="lv-p">The compiler is written in Salivo. Each release is checked by building the compiler with itself twice and comparing the two results byte for byte: if they differ, the release stops.</p>
+<p class="lv-p">The first generation is built once by an older compiler written in Rust; after that, Salivo only ever builds Salivo.</p>
+<h3 class="lv-h3">Memory without a garbage collector</h3>
+<p class="lv-p">The compiler works out who owns each string and value and frees it when its owner goes away, so programs don&#x27;t need a garbage collector.</p>
+<p class="lv-p">Types can implement Drop for cleanup, such as closing a file or releasing a lock. Drop runs when the scope ends, on every path, including early returns through the ? operator.</p>
+<h3 class="lv-h3">Three systems, one install</h3>
+<p class="lv-p">One installer per system: Windows x64, Linux x64 and arm64 (deb, rpm and tar), and macOS on Apple Silicon. Each one brings the compiler, the standard library, the tools and the VS Code extension.</p>
+</section>
+<section class="lv-section" id="lv-kiln">
+<div class="panel-eyebrow-row"><div class="lv-eyebrow">Compiler backend · 3 of 8</div></div>
+<h2 class="lv-h2"><a class="lv-item-link" data-slug="kiln" href="#/kiln">Kiln</a></h2>
+<p class="lv-p">Kiln is Salivo&#x27;s own native backend. It turns the compiler&#x27;s low-level code into machine code without LLVM: its own instruction selection, register allocator, optimizer and encoders, and its own PE, ELF and Mach-O linkers.</p>
+<p class="lv-p">It ships in every 1.1.29 installer. Kiln checks its own output, and every build is compared against LLVM: random programs must print exactly the same through both backends.</p>
+<dl class="lv-facts">
+<div class="fact-row"><dt class="fact-label">Role</dt><dd class="fact-val">Core maintainer: edge cases, bug finding and triage</dd></div>
+<div class="fact-row"><dt class="fact-label">Built by</dt><dd class="fact-val">Serion (lead) · Ciel</dd></div>
+<div class="fact-row"><dt class="fact-label">Targets</dt><dd class="fact-val">x86-64 · arm64</dd></div>
+<div class="fact-row"><dt class="fact-label">Output</dt><dd class="fact-val">Windows PE · Linux ELF (static musl) · macOS Mach-O</dd></div>
+<div class="fact-row"><dt class="fact-label">Speed</dt><dd class="fact-val fact-ember">Within 1% of LLVM across 13 benchmarks (geometric mean); 6 first places each</dd></div>
+</dl>
+<div class="lv-links">
+<a class="panel-link" href="https://github.com/Serion89/salivo-compiler" target="_blank" rel="noopener noreferrer"><span>Compiler repository</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
+</div>
+<h3 class="lv-h3">Encoders</h3>
+<p class="lv-p">Writes x86-64 and arm64 instructions byte by byte. A golden test compares each encoding with the bytes clang assembles, so a wrong opcode fails before it ever runs.</p>
+<h3 class="lv-h3">Linkers</h3>
+<p class="lv-p">Writes finished executables itself: PE for Windows, ELF for Linux (linked statically against musl) and Mach-O for macOS, ad-hoc signed. No system linker is involved.</p>
+<h3 class="lv-h3">Optimizer</h3>
+<p class="lv-p">Register allocation, a loop vectorizer and if-conversion of guarded stores, among other passes. Each pass is checked by a verifier, and Kiln-built programs are compared with LLVM-built ones on the benchmark suites.</p>
+<h3 class="lv-h3">My part</h3>
+<p class="lv-p">I test Kiln and the wasm32 target, mostly on edge cases: programs where two backends can disagree on the same source. Float formatting is a good example: a NaN printed as &quot;nan&quot; through LLVM and as &quot;-nan(ind)&quot; through Kiln, and float literals stopped linking on wasm32 after the formatter moved into Salivo.</p>
+<p class="lv-p">When the outputs differ I cut the program down until one line shows the difference, then it goes into the comparison suites so every later build is checked against it.</p>
+</section>
+<section class="lv-section" id="lv-skills">
+<div class="panel-eyebrow-row"><div class="lv-eyebrow">Skills · 4 of 8</div></div>
+<h2 class="lv-h2"><a class="lv-item-link" data-slug="skills" href="#/skills">What I work with</a></h2>
+<p class="lv-p">The tools I reach for, grouped by where they sit. No percentages: ask me about any of them.</p>
+<h3 class="lv-h3">Languages</h3>
+<p class="lv-p">Rust · TypeScript · Python · Salivo</p>
+<h3 class="lv-h3">Frontend</h3>
+<p class="lv-p">React 19 · Next.js 15 · Tailwind CSS 4 · Vite · WebGL · Canvas</p>
+<h3 class="lv-h3">Backend and data</h3>
+<p class="lv-p">FastAPI · PostgreSQL · Neo4j · SQLite · WebSockets · WebRTC</p>
+<h3 class="lv-h3">Desktop and mobile</h3>
+<p class="lv-p">Tauri v2 · Android</p>
+<h3 class="lv-h3">AI</h3>
+<p class="lv-p">Local models with Ollama · graph RAG · agent tool calling</p>
+<h3 class="lv-h3">Quality</h3>
+<p class="lv-p">Edge-case testing · debugging · minimal repros · regression tests</p>
+</section>
+<section class="lv-section" id="lv-csotic">
+<div class="panel-eyebrow-row"><div class="lv-eyebrow">Project · 5 of 8</div></div>
+<h2 class="lv-h2"><a class="lv-item-link" data-slug="csotic" href="#/csotic">Csotic</a></h2>
+<p class="lv-p">A local-first workbench for software engineering with AI: a desktop IDE where a coding agent can read, plan and change a project, and every change it makes can be undone.</p>
+<p class="lv-p">File changes run as transactions with an SQLite undo journal, the agent can use local models through Ollama or cloud providers, and a Tree-sitter index gives it the structure of the code. File access is locked inside the project folder at the IPC layer.</p>
+<dl class="lv-facts">
+<div class="fact-row"><dt class="fact-label">Role</dt><dd class="fact-val">Creator: design and engineering</dd></div>
+<div class="fact-row"><dt class="fact-label">Stack</dt><dd class="fact-val">Tauri v2 · Rust · React 19 · TypeScript · SQLite</dd></div>
+<div class="fact-row"><dt class="fact-label">Runs on</dt><dd class="fact-val">Windows · Linux · macOS</dd></div>
+<div class="fact-row"><dt class="fact-label">License</dt><dd class="fact-val">MIT</dd></div>
+</dl>
+<div class="lv-links">
+<a class="panel-link" href="https://github.com/Ciel-441/Csotic" target="_blank" rel="noopener noreferrer"><span>Source</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
+</div>
+<h3 class="lv-h3">Changes you can undo</h3>
+<p class="lv-p">Every file change is a transaction: planned, read, validated, applied, or rolled back. An SQLite journal keeps each file&#x27;s previous content and its SHA-256 hash, so a crash in the middle never leaves a half-edited project.</p>
+<h3 class="lv-h3">The agent</h3>
+<p class="lv-p">A multi-step coding agent with tools to read, create, patch, move and delete files, run commands and commit. Its context budget puts runtime errors and security warnings ahead of plain file contents.</p>
+<h3 class="lv-h3">Any model, local first</h3>
+<p class="lv-p">Runs local models through Ollama, with model discovery, pulling and streaming. When asked, it routes to OpenAI, Anthropic Claude, DeepSeek, Groq, Google Gemini or OpenRouter. API keys are stored encrypted on the machine and masked in the interface.</p>
+<h3 class="lv-h3">Brain vault</h3>
+<p class="lv-p">An Obsidian-compatible notes vault with two-way links and a live graph view tied to the source code.</p>
+<h3 class="lv-h3">Workbench</h3>
+<p class="lv-p">Monaco editor with split tabs, breadcrumbs, diffs, live web preview and inline AI edits (Ctrl+K). The terminal streams output and rates each command&#x27;s risk before it runs.</p>
+</section>
+<section class="lv-section" id="lv-ingrassia">
+<div class="panel-eyebrow-row"><div class="lv-eyebrow">Project · 6 of 8</div></div>
+<h2 class="lv-h2"><a class="lv-item-link" data-slug="ingrassia" href="#/ingrassia">Ingrassia</a></h2>
+<p class="lv-p">A communication workstation for people who can&#x27;t speak or hear easily. It turns picture and word choices into spoken sentences, and it works fully offline: no cloud and no tracking.</p>
+<p class="lv-p">Speech falls back from a native Rust engine to the browser&#x27;s voices. A grammar engine rewrites Hindi and German sentences to match the speaker&#x27;s gender, and caregivers can lock settings behind a PIN.</p>
+<dl class="lv-facts">
+<div class="fact-row"><dt class="fact-label">Role</dt><dd class="fact-val">Founder and lead developer</dd></div>
+<div class="fact-row"><dt class="fact-label">Runs on</dt><dd class="fact-val">Web · Android · Desktop</dd></div>
+<div class="fact-row"><dt class="fact-label">Stack</dt><dd class="fact-val">React 19 · TypeScript · Tauri v2 · Rust · Vite 7 · Tailwind CSS 4</dd></div>
+<div class="fact-row"><dt class="fact-label">Storage</dt><dd class="fact-val">SQLite on device, LocalStorage in the browser</dd></div>
+</dl>
+<div class="lv-links">
+<a class="panel-link" href="https://github.com/Ciel-441/Ingrassia" target="_blank" rel="noopener noreferrer"><span>Source</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
+</div>
+<h3 class="lv-h3">Speech, offline</h3>
+<p class="lv-p">Speech is tried in layers: a native Rust plugin first, then the browser&#x27;s own voices, then a neural stream. One tap primes the audio context, so later sentences play straight away even when browsers block autoplay.</p>
+<h3 class="lv-h3">Grammar that fits the speaker</h3>
+<p class="lv-p">Translators default to masculine forms. Ingrassia rewrites them to match the speaker&#x27;s gender: Hindi verbs and adjectives in Devanagari (रहा to रही, थका to थकी) and German nouns (Arzt to Ärztin).</p>
+<h3 class="lv-h3">Sign language</h3>
+<p class="lv-p">A sign-language library with everyday phrases, greetings, urgent needs and the full ASL alphabet, each with handshape and movement notes.</p>
+<h3 class="lv-h3">Safety</h3>
+<p class="lv-p">An emergency medical profile that can be read aloud to first responders, a caregiver PIN that guards settings, and QR codes that move a whole profile between devices without internet or Bluetooth.</p>
+</section>
+<section class="lv-section" id="lv-uip">
+<div class="panel-eyebrow-row"><div class="lv-eyebrow">Project · 7 of 8</div></div>
+<h2 class="lv-h2"><a class="lv-item-link" data-slug="uip" href="#/uip">UIP</a></h2>
+<p class="lv-p">Unified Intelligence Platform: a knowledge graph engine for many teams at once. It reads documents, turns them into connected facts, and answers questions from the graph with local models, so data stays on the machine.</p>
+<p class="lv-p">Teams work in isolated rooms with roles, chat and call each other in real time, and explore the graph in 2D or 3D.</p>
+<dl class="lv-facts">
+<div class="fact-row"><dt class="fact-label">Role</dt><dd class="fact-val">Founder</dd></div>
+<div class="fact-row"><dt class="fact-label">Stack</dt><dd class="fact-val">FastAPI · Next.js 15 · Neo4j 5 · PostgreSQL 16 · Ollama · WebRTC · WebSockets</dd></div>
+<div class="fact-row"><dt class="fact-label">Runs with</dt><dd class="fact-val">Docker Compose</dd></div>
+<div class="fact-row"><dt class="fact-label">License</dt><dd class="fact-val">MIT</dd></div>
+</dl>
+<div class="lv-links">
+<a class="panel-link" href="https://github.com/Ciel-441/UIP" target="_blank" rel="noopener noreferrer"><span>Source</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
+</div>
+<h3 class="lv-h3">Knowledge graph</h3>
+<p class="lv-p">One graph engine shared safely by many teams, on Neo4j. Every query carries its room, so one team never sees another team&#x27;s data.</p>
+<h3 class="lv-h3">Documents</h3>
+<p class="lv-p">A background service picks up new PDFs, Word files and text, extracts people, organisations, places and how they relate, and keeps a citation back to the page each fact came from.</p>
+<h3 class="lv-h3">Together, live</h3>
+<p class="lv-p">Real-time collaboration over WebSockets and WebRTC.</p>
+<h3 class="lv-h3">Local graph RAG</h3>
+<p class="lv-p">Mention @SystemAI in a room to ask a question. It combines document search with multi-hop graph traversals and answers with local models (Qwen, Llama), so data stays on the machine.</p>
+</section>
+<section class="lv-section" id="lv-frame">
+<div class="panel-eyebrow-row"><div class="lv-eyebrow">This canvas · 8 of 8</div></div>
+<h2 class="lv-h2"><a class="lv-item-link" data-slug="frame" href="#/frame">The fourth wall</a></h2>
+<p class="lv-p">This whole page is one canvas, drawn by Rust compiled to WebAssembly. The frame you just zoomed into shows the canvas itself, so you can keep going forever.</p>
+<dl class="lv-facts">
+<div class="fact-row"><dt class="fact-label">Built with</dt><dd class="fact-val">Rust · WebAssembly · WebGL2</dd></div>
+</dl>
+<div class="lv-links">
+<a class="panel-link" href="https://github.com/Ciel-441/ciel-canvas" target="_blank" rel="noopener noreferrer"><span>Source</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
+</div>
+<h3 class="lv-h3">Zooming forever</h3>
+<p class="lv-p">Computers lose precision with very large and very small numbers, so a normal canvas starts to shake after a few zoom levels. Here every object keeps its own coordinate space, and the camera hands itself from parent to child as you zoom.</p>
+<h3 class="lv-h3">How the camera flies</h3>
+<p class="lv-p">When you click something far away, the camera pulls back a little, moves, and comes back in: the smooth zoom path from van Wijk and Nuij&#x27;s 2003 paper. It feels shorter than a straight line, because it is.</p>
+<h3 class="lv-h3">Liquid glass</h3>
+<p class="lv-p">The panel you are reading is drawn by a shader: a rounded shape that bends the light behind it at its edges. When it appears it is one shape with the object, then it pulls away like a drop of water.</p>
+<h3 class="lv-h3">Inside</h3>
+<p class="lv-p">Look at the bottom left. Those are this page&#x27;s live numbers: frames per second, the time each frame takes, how deep you are, and how many times you have gone round.</p>
+</section>
+</div>
+  </main>
+</body>
+</html>

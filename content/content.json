@@ -1,0 +1,1637 @@
+{
+  "name": "Ciel",
+  "tagline": "Developer. I design it, build the front and the back, then try to break all three.",
+  "items": [
+    {
+      "id": "about",
+      "label": "Ciel",
+      "category": "About",
+      "eyebrow": "About",
+      "title": "Ciel",
+      "x": 0.0,
+      "y": -340.0,
+      "radius": 76.0,
+      "mesh": "coin",
+      "avatar": "assets/avatar.webp",
+      "body": [
+        "I'm a developer who works across the whole stack: interface design, frontend, backend and data. My favourite part is the edge: the input nobody expected, the platform that behaves differently, the bug that only shows up on the third run.",
+        "My GitHub bio says \"4th wall breaker\". The picture frame at the bottom of this canvas is what that means to me."
+      ],
+      "facts": [
+        {
+          "label": "Based in",
+          "value": "West Bengal, India"
+        },
+        {
+          "label": "Open to",
+          "value": "Internships · jobs · freelance work"
+        }
+      ],
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/Ciel-441",
+          "external": true
+        },
+        {
+          "label": "Email",
+          "url": "mailto:aishaganguly099@gmail.com",
+          "external": false
+        }
+      ],
+      "screenshots": [],
+      "parts": [],
+      "callouts": [
+        {
+          "title": "Design · UI",
+          "detail": "I sketch the interface before the code: layout, type, motion."
+        },
+        {
+          "title": "Frontend",
+          "detail": "React, Next.js, WebGL, and this canvas in Rust and WebAssembly."
+        },
+        {
+          "title": "Backend · Data",
+          "detail": "FastAPI, PostgreSQL, Neo4j, SQLite, WebSockets."
+        },
+        {
+          "title": "Break it",
+          "detail": "Edge cases, minimal repros, regression tests."
+        }
+      ]
+    },
+    {
+      "id": "salivo",
+      "label": "Salivo",
+      "category": "Language",
+      "eyebrow": "Language · 2 of 8",
+      "title": "Salivo",
+      "x": -540.0,
+      "y": -90.0,
+      "radius": 94.0,
+      "mesh": "salivo_blades",
+      "body": [
+        "Salivo is a programming language with its own compiler, written in Salivo itself: the compiler builds itself, and every change has to rebuild it bit for bit. It ships as an SDK for Windows, Linux (x64 and arm64) and macOS (arm64), with a VS Code extension, a language server, a formatter, a linter and a package manager.",
+        "Memory is managed without a garbage collector: the compiler works out who owns each value and frees it when its scope ends, and Drop runs on every path, early returns included.",
+        "Its standard library covers web servers, databases (PostgreSQL, MySQL, SQLite), a browser UI toolkit compiled to WebAssembly, and a 2D and 3D game engine."
+      ],
+      "facts": [
+        {
+          "label": "Role",
+          "value": "Core maintainer: edge cases, bug finding and triage"
+        },
+        {
+          "label": "Built by",
+          "value": "Serion (lead) · Ciel"
+        },
+        {
+          "label": "Version",
+          "value": "1.1.29"
+        },
+        {
+          "label": "Platforms",
+          "value": "Windows x64 · Linux x64, arm64 · macOS arm64"
+        },
+        {
+          "label": "Stack",
+          "value": "Salivo · Rust · C · LLVM"
+        }
+      ],
+      "links": [
+        {
+          "label": "Website",
+          "url": "https://salivo.pages.dev",
+          "external": true
+        },
+        {
+          "label": "SDK and installers",
+          "url": "https://github.com/Serion89/Salivo",
+          "external": true
+        },
+        {
+          "label": "Compiler repository",
+          "url": "https://github.com/Serion89/salivo-compiler",
+          "external": true
+        }
+      ],
+      "screenshots": [],
+      "parts": [
+        {
+          "id": "salivo/my-part",
+          "label": "My part",
+          "eyebrow": "Salivo · 1 of 4",
+          "title": "My part",
+          "shape": "cube",
+          "index": "01",
+          "body": [
+            "I try to break the compiler: odd inputs, programs that should fail but don't, behaviour that differs between Windows, Linux and macOS. When something breaks I cut it down to the smallest program that still fails and trace it to the cause. Then I write a regression test so it stays fixed, for example the bootstrap smoke test that checks a Rust-built compiler can still build Salivo's own compiler.",
+            "Most of what I found were strings that were never freed, each in a different way:",
+            "A string passed only to a reader such as s:int, s:trim or s:upper was freed by neither side, because the reader's flags said the string escaped. One test leaked 600 allocations.",
+            "Strings built in a long loop kept every intermediate copy until the allocator ran out of memory and crashed.",
+            "Strings the runtime hands back (debug text, database column names, async I/O text) came from an allocator the compiler could not free.",
+            "Runtime calls such as file reads, graphics info and shader logs leaked their result on the success path and on the empty and error paths. The fix came with a gate that makes 100,000 calls and checks the heap stays flat."
+          ],
+          "confirm_notes": [],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "salivo/self-hosting",
+          "label": "It compiles itself",
+          "eyebrow": "Salivo · 2 of 4",
+          "title": "It compiles itself",
+          "shape": "cylinder",
+          "index": "02",
+          "body": [
+            "The compiler is written in Salivo. Each release is checked by building the compiler with itself twice and comparing the two results byte for byte: if they differ, the release stops.",
+            "The first generation is built once by an older compiler written in Rust; after that, Salivo only ever builds Salivo."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "salivo/ownership",
+          "label": "Memory without a garbage collector",
+          "eyebrow": "Salivo · 3 of 4",
+          "title": "Memory without a garbage collector",
+          "shape": "torus",
+          "index": "03",
+          "body": [
+            "The compiler works out who owns each string and value and frees it when its owner goes away, so programs don't need a garbage collector.",
+            "Types can implement Drop for cleanup, such as closing a file or releasing a lock. Drop runs when the scope ends, on every path, including early returns through the ? operator."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "salivo/everywhere",
+          "label": "Three systems, one install",
+          "eyebrow": "Salivo · 4 of 4",
+          "title": "Three systems, one install",
+          "shape": "prism",
+          "index": "04",
+          "body": [
+            "One installer per system: Windows x64, Linux x64 and arm64 (deb, rpm and tar), and macOS on Apple Silicon. Each one brings the compiler, the standard library, the tools and the VS Code extension."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        }
+      ],
+      "callouts": [
+        {
+          "title": "Self-hosted",
+          "detail": "The Stage 3 compiler is written in Salivo and rebuilds itself bit for bit."
+        },
+        {
+          "title": "Four platforms",
+          "detail": "Installers for Windows x64, Linux x64 and arm64, and macOS arm64."
+        },
+        {
+          "title": "No garbage collector",
+          "detail": "Ownership analysis frees each value when its owner goes away."
+        },
+        {
+          "title": "Full toolchain",
+          "detail": "Language server, formatter, linter, package manager, VS Code extension."
+        }
+      ],
+      "architecture": {
+        "caption": "How a Salivo program becomes a binary",
+        "nodes": [
+          {
+            "id": "src",
+            "label": "Source",
+            "sub": ".sal files",
+            "x": 45,
+            "y": 30,
+            "detail": "Modules import with the >< stream operator."
+          },
+          {
+            "id": "parse",
+            "label": "Lexer · parser",
+            "sub": "Pratt parser",
+            "x": 160,
+            "y": 30,
+            "detail": "Builds the syntax tree."
+          },
+          {
+            "id": "sema",
+            "label": "Semantics",
+            "sub": "types · ownership",
+            "x": 275,
+            "y": 30,
+            "detail": "Types, scopes, generics, and a drop plan for every value."
+          },
+          {
+            "id": "hir",
+            "label": "HIR",
+            "sub": "desugared",
+            "x": 275,
+            "y": 100,
+            "detail": "One entry per declaration; ? and string interpolation are lowered here."
+          },
+          {
+            "id": "mir",
+            "label": "MIR · SSA",
+            "sub": "SCCP · GVN · LICM",
+            "x": 160,
+            "y": 100,
+            "detail": "Control-flow graph in SSA form, optimised before code generation."
+          },
+          {
+            "id": "ll",
+            "label": "LLVM IR",
+            "sub": ".ll text",
+            "x": 45,
+            "y": 100,
+            "detail": "Shared input for both backends."
+          },
+          {
+            "id": "llvm",
+            "label": "LLVM",
+            "sub": "clang links",
+            "x": 50,
+            "y": 170,
+            "detail": "The default backend."
+          },
+          {
+            "id": "kiln",
+            "label": "Kiln",
+            "sub": "no LLVM",
+            "x": 160,
+            "y": 170,
+            "detail": "Salivo's own backend, with its own linkers."
+          },
+          {
+            "id": "exe",
+            "label": "Executable",
+            "sub": "PE · ELF · Mach-O",
+            "x": 270,
+            "y": 170,
+            "detail": "Native binary for the target system."
+          }
+        ],
+        "edges": [
+          {
+            "from": "src",
+            "to": "parse"
+          },
+          {
+            "from": "parse",
+            "to": "sema"
+          },
+          {
+            "from": "sema",
+            "to": "hir"
+          },
+          {
+            "from": "hir",
+            "to": "mir"
+          },
+          {
+            "from": "mir",
+            "to": "ll"
+          },
+          {
+            "from": "ll",
+            "to": "llvm"
+          },
+          {
+            "from": "ll",
+            "to": "kiln"
+          },
+          {
+            "from": "llvm",
+            "to": "exe"
+          },
+          {
+            "from": "kiln",
+            "to": "exe"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kiln",
+      "label": "Kiln",
+      "category": "Compiler backend",
+      "eyebrow": "Compiler backend · 3 of 8",
+      "title": "Kiln",
+      "x": -440.0,
+      "y": 190.0,
+      "radius": 84.0,
+      "mesh": "coin",
+      "body": [
+        "Kiln is Salivo's own native backend. It turns the compiler's low-level code into machine code without LLVM: its own instruction selection, register allocator, optimizer and encoders, and its own PE, ELF and Mach-O linkers.",
+        "It ships in every 1.1.29 installer. Kiln checks its own output, and every build is compared against LLVM: random programs must print exactly the same through both backends."
+      ],
+      "facts": [
+        {
+          "label": "Role",
+          "value": "Core maintainer: edge cases, bug finding and triage"
+        },
+        {
+          "label": "Built by",
+          "value": "Serion (lead) · Ciel"
+        },
+        {
+          "label": "Targets",
+          "value": "x86-64 · arm64"
+        },
+        {
+          "label": "Output",
+          "value": "Windows PE · Linux ELF (static musl) · macOS Mach-O"
+        },
+        {
+          "label": "Speed",
+          "value": "Within 1% of LLVM across 13 benchmarks (geometric mean); 6 first places each",
+          "ember": true
+        }
+      ],
+      "links": [
+        {
+          "label": "Compiler repository",
+          "url": "https://github.com/Serion89/salivo-compiler",
+          "external": true
+        }
+      ],
+      "screenshots": [],
+      "parts": [
+        {
+          "id": "kiln/encoders",
+          "label": "Encoders",
+          "eyebrow": "Kiln · 1 of 4",
+          "title": "Encoders",
+          "shape": "cube",
+          "index": "01",
+          "body": [
+            "Writes x86-64 and arm64 instructions byte by byte. A golden test compares each encoding with the bytes clang assembles, so a wrong opcode fails before it ever runs."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "kiln/linkers",
+          "label": "Linkers",
+          "eyebrow": "Kiln · 2 of 4",
+          "title": "Linkers",
+          "shape": "cylinder",
+          "index": "02",
+          "body": [
+            "Writes finished executables itself: PE for Windows, ELF for Linux (linked statically against musl) and Mach-O for macOS, ad-hoc signed. No system linker is involved."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "kiln/optimizer",
+          "label": "Optimizer",
+          "eyebrow": "Kiln · 3 of 4",
+          "title": "Optimizer",
+          "shape": "cone",
+          "index": "03",
+          "body": [
+            "Register allocation, a loop vectorizer and if-conversion of guarded stores, among other passes. Each pass is checked by a verifier, and Kiln-built programs are compared with LLVM-built ones on the benchmark suites."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "kiln/my-part",
+          "label": "My part",
+          "eyebrow": "Kiln · 4 of 4",
+          "title": "My part",
+          "shape": "sphere",
+          "index": "04",
+          "body": [
+            "I test Kiln and the wasm32 target, mostly on edge cases: programs where two backends can disagree on the same source. Float formatting is a good example: a NaN printed as \"nan\" through LLVM and as \"-nan(ind)\" through Kiln, and float literals stopped linking on wasm32 after the formatter moved into Salivo.",
+            "When the outputs differ I cut the program down until one line shows the difference, then it goes into the comparison suites so every later build is checked against it."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        }
+      ],
+      "callouts": [
+        {
+          "title": "No LLVM",
+          "detail": "Own instruction selection, encoders and linkers."
+        },
+        {
+          "title": "x86-64 · arm64",
+          "detail": "Every encoding is checked byte for byte against clang."
+        },
+        {
+          "title": "PE · ELF · Mach-O",
+          "detail": "Writes executables directly, with no external linker."
+        },
+        {
+          "title": "Differential fuzzing",
+          "detail": "Random programs must print the same through LLVM and Kiln."
+        }
+      ],
+      "architecture": {
+        "caption": "From LLVM IR text to an executable, without LLVM",
+        "nodes": [
+          {
+            "id": "ll",
+            "label": ".ll input",
+            "sub": "from Stage 3",
+            "x": 45,
+            "y": 30,
+            "detail": "The same IR text the LLVM backend reads."
+          },
+          {
+            "id": "lift",
+            "label": "ll_lift",
+            "sub": "typed LIR",
+            "x": 160,
+            "y": 30,
+            "detail": "Lifts the IR into Kiln's own form, with block parameters instead of phis."
+          },
+          {
+            "id": "opt",
+            "label": "lir_opt",
+            "sub": "optimizer",
+            "x": 275,
+            "y": 30,
+            "detail": "Loop vectorizer, if-conversion of guarded stores, and more."
+          },
+          {
+            "id": "ra",
+            "label": "lir_ra",
+            "sub": "register allocation",
+            "x": 275,
+            "y": 100,
+            "detail": "Assigns machine registers."
+          },
+          {
+            "id": "isel",
+            "label": "Selection",
+            "sub": "x64 · arm64",
+            "x": 160,
+            "y": 100,
+            "detail": "Picks machine instructions for each target."
+          },
+          {
+            "id": "enc",
+            "label": "Encoders",
+            "sub": "bytes = clang",
+            "x": 45,
+            "y": 100,
+            "detail": "Writes instruction bytes, checked against a reference assembler."
+          },
+          {
+            "id": "obj",
+            "label": "Object writers",
+            "sub": "COFF · ELF",
+            "x": 50,
+            "y": 170,
+            "detail": "Emits object files."
+          },
+          {
+            "id": "link",
+            "label": "Linkers",
+            "sub": "PE · ELF · Mach-O",
+            "x": 160,
+            "y": 170,
+            "detail": "Kiln's own linkers: no external linker needed."
+          },
+          {
+            "id": "chk",
+            "label": "Verify",
+            "sub": "kiln_check",
+            "x": 270,
+            "y": 170,
+            "detail": "Checks its own output and can certify instruction bounds."
+          }
+        ],
+        "edges": [
+          {
+            "from": "ll",
+            "to": "lift"
+          },
+          {
+            "from": "lift",
+            "to": "opt"
+          },
+          {
+            "from": "opt",
+            "to": "ra"
+          },
+          {
+            "from": "ra",
+            "to": "isel"
+          },
+          {
+            "from": "isel",
+            "to": "enc"
+          },
+          {
+            "from": "enc",
+            "to": "obj"
+          },
+          {
+            "from": "obj",
+            "to": "link"
+          },
+          {
+            "from": "link",
+            "to": "chk"
+          }
+        ]
+      }
+    },
+    {
+      "id": "skills",
+      "label": "What I work with",
+      "category": "Skills",
+      "eyebrow": "Skills · 4 of 8",
+      "title": "What I work with",
+      "x": -250.0,
+      "y": 330.0,
+      "radius": 84.0,
+      "mesh": "coin",
+      "body": [
+        "The tools I reach for, grouped by where they sit. No percentages: ask me about any of them."
+      ],
+      "facts": [],
+      "links": [],
+      "screenshots": [],
+      "parts": [
+        {
+          "id": "skills/languages",
+          "label": "Languages",
+          "eyebrow": "Skills · 1 of 6",
+          "title": "Languages",
+          "shape": "cube",
+          "index": "01",
+          "body": [
+            "Rust · TypeScript · Python · Salivo"
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "skills/frontend",
+          "label": "Frontend",
+          "eyebrow": "Skills · 2 of 6",
+          "title": "Frontend",
+          "shape": "prism",
+          "index": "02",
+          "body": [
+            "React 19 · Next.js 15 · Tailwind CSS 4 · Vite · WebGL · Canvas"
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "skills/backend",
+          "label": "Backend and data",
+          "eyebrow": "Skills · 3 of 6",
+          "title": "Backend and data",
+          "shape": "cylinder",
+          "index": "03",
+          "body": [
+            "FastAPI · PostgreSQL · Neo4j · SQLite · WebSockets · WebRTC"
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "skills/desktop",
+          "label": "Desktop and mobile",
+          "eyebrow": "Skills · 4 of 6",
+          "title": "Desktop and mobile",
+          "shape": "torus",
+          "index": "04",
+          "body": [
+            "Tauri v2 · Android"
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "skills/ai",
+          "label": "AI",
+          "eyebrow": "Skills · 5 of 6",
+          "title": "AI",
+          "shape": "sphere",
+          "index": "05",
+          "body": [
+            "Local models with Ollama · graph RAG · agent tool calling"
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "skills/quality",
+          "label": "Quality",
+          "eyebrow": "Skills · 6 of 6",
+          "title": "Quality",
+          "shape": "cone",
+          "index": "06",
+          "body": [
+            "Edge-case testing · debugging · minimal repros · regression tests"
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        }
+      ],
+      "callouts": [
+        {
+          "title": "Languages",
+          "detail": "Rust · TypeScript · Python · Salivo"
+        },
+        {
+          "title": "Frontend",
+          "detail": "React · Next.js · Tailwind · WebGL"
+        },
+        {
+          "title": "Backend",
+          "detail": "FastAPI · PostgreSQL · Neo4j · SQLite"
+        },
+        {
+          "title": "Quality",
+          "detail": "Minimal repros · regression tests · fuzzing"
+        }
+      ],
+      "architecture": {
+        "caption": "How I work on a project",
+        "nodes": [
+          {
+            "id": "design",
+            "label": "Design",
+            "sub": "layout · flows",
+            "x": 70,
+            "y": 40,
+            "detail": "Sketch the screens and the data before writing code."
+          },
+          {
+            "id": "front",
+            "label": "Frontend",
+            "sub": "React · WebGL",
+            "x": 250,
+            "y": 40,
+            "detail": "Build the interface."
+          },
+          {
+            "id": "back",
+            "label": "Backend",
+            "sub": "APIs · data",
+            "x": 250,
+            "y": 160,
+            "detail": "Build the server, the database and the APIs."
+          },
+          {
+            "id": "break",
+            "label": "Break it",
+            "sub": "edge cases",
+            "x": 70,
+            "y": 160,
+            "detail": "Try odd inputs, other platforms, the third run. Then fix and add a test."
+          }
+        ],
+        "edges": [
+          {
+            "from": "design",
+            "to": "front"
+          },
+          {
+            "from": "front",
+            "to": "back"
+          },
+          {
+            "from": "back",
+            "to": "break"
+          },
+          {
+            "from": "break",
+            "to": "design"
+          }
+        ]
+      }
+    },
+    {
+      "id": "csotic",
+      "label": "Csotic",
+      "category": "Project",
+      "eyebrow": "Project · 5 of 8",
+      "title": "Csotic",
+      "x": 540.0,
+      "y": -90.0,
+      "radius": 92.0,
+      "mesh": "csotic_solid.cmsh",
+      "body": [
+        "A local-first workbench for software engineering with AI: a desktop IDE where a coding agent can read, plan and change a project, and every change it makes can be undone.",
+        "File changes run as transactions with an SQLite undo journal, the agent can use local models through Ollama or cloud providers, and a Tree-sitter index gives it the structure of the code. File access is locked inside the project folder at the IPC layer."
+      ],
+      "facts": [
+        {
+          "label": "Role",
+          "value": "Creator: design and engineering"
+        },
+        {
+          "label": "Stack",
+          "value": "Tauri v2 · Rust · React 19 · TypeScript · SQLite"
+        },
+        {
+          "label": "Runs on",
+          "value": "Windows · Linux · macOS"
+        },
+        {
+          "label": "License",
+          "value": "MIT"
+        }
+      ],
+      "links": [
+        {
+          "label": "Source",
+          "url": "https://github.com/Ciel-441/Csotic",
+          "external": true
+        }
+      ],
+      "screenshots": [],
+      "parts": [
+        {
+          "id": "csotic/changesets",
+          "label": "Changes you can undo",
+          "eyebrow": "Csotic · 1 of 5",
+          "title": "Changes you can undo",
+          "shape": "cube",
+          "index": "01",
+          "body": [
+            "Every file change is a transaction: planned, read, validated, applied, or rolled back. An SQLite journal keeps each file's previous content and its SHA-256 hash, so a crash in the middle never leaves a half-edited project."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "csotic/agent",
+          "label": "The agent",
+          "eyebrow": "Csotic · 2 of 5",
+          "title": "The agent",
+          "shape": "prism",
+          "index": "02",
+          "body": [
+            "A multi-step coding agent with tools to read, create, patch, move and delete files, run commands and commit. Its context budget puts runtime errors and security warnings ahead of plain file contents."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "csotic/models",
+          "label": "Any model, local first",
+          "eyebrow": "Csotic · 3 of 5",
+          "title": "Any model, local first",
+          "shape": "sphere",
+          "index": "03",
+          "body": [
+            "Runs local models through Ollama, with model discovery, pulling and streaming. When asked, it routes to OpenAI, Anthropic Claude, DeepSeek, Groq, Google Gemini or OpenRouter. API keys are stored encrypted on the machine and masked in the interface."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "csotic/vault",
+          "label": "Brain vault",
+          "eyebrow": "Csotic · 4 of 5",
+          "title": "Brain vault",
+          "shape": "torus",
+          "index": "04",
+          "body": [
+            "An Obsidian-compatible notes vault with two-way links and a live graph view tied to the source code."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "csotic/workbench",
+          "label": "Workbench",
+          "eyebrow": "Csotic · 5 of 5",
+          "title": "Workbench",
+          "shape": "cylinder",
+          "index": "05",
+          "body": [
+            "Monaco editor with split tabs, breadcrumbs, diffs, live web preview and inline AI edits (Ctrl+K). The terminal streams output and rates each command's risk before it runs."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        }
+      ],
+      "callouts": [
+        {
+          "title": "Undo anything",
+          "detail": "Saga changesets with an SQLite journal of SHA-256 before-states."
+        },
+        {
+          "title": "Coding agent",
+          "detail": "Multi-turn tool calls: read, patch, move, run, commit."
+        },
+        {
+          "title": "Any model",
+          "detail": "Ollama locally, or OpenAI, Claude, Gemini, DeepSeek and Groq."
+        },
+        {
+          "title": "Code index",
+          "detail": "Tree-sitter AST for Rust, TypeScript, JavaScript, Python, C and C++."
+        }
+      ],
+      "architecture": {
+        "caption": "Inside Csotic",
+        "nodes": [
+          {
+            "id": "ui",
+            "label": "React UI",
+            "sub": "Monaco · graph",
+            "x": 50,
+            "y": 30,
+            "detail": "Editor with split tabs, diffs, live preview and a notes graph."
+          },
+          {
+            "id": "ipc",
+            "label": "Tauri IPC",
+            "sub": "path guards",
+            "x": 160,
+            "y": 30,
+            "detail": "Every file path is normalised and kept inside the project."
+          },
+          {
+            "id": "agent",
+            "label": "Agent loop",
+            "sub": "tool calls",
+            "x": 270,
+            "y": 30,
+            "detail": "Plans, calls tools and streams its reasoning."
+          },
+          {
+            "id": "idx",
+            "label": "Code index",
+            "sub": "Tree-sitter",
+            "x": 50,
+            "y": 100,
+            "detail": "Functions, structs and classes with line positions, in SQLite."
+          },
+          {
+            "id": "saga",
+            "label": "Changesets",
+            "sub": "plan · apply · undo",
+            "x": 270,
+            "y": 100,
+            "detail": "Planned, read, validated, applied, or rolled back."
+          },
+          {
+            "id": "journal",
+            "label": "Undo journal",
+            "sub": "SQLite · SHA-256",
+            "x": 160,
+            "y": 100,
+            "detail": "Keeps each file's previous content, so a crash never leaves a half edit."
+          },
+          {
+            "id": "ollama",
+            "label": "Ollama",
+            "sub": "local models",
+            "x": 105,
+            "y": 170,
+            "detail": "Offline inference, model discovery and streaming."
+          },
+          {
+            "id": "cloud",
+            "label": "Cloud models",
+            "sub": "OpenAI · Claude · Gemini",
+            "x": 230,
+            "y": 170,
+            "detail": "Routed only when asked."
+          }
+        ],
+        "edges": [
+          {
+            "from": "ui",
+            "to": "ipc"
+          },
+          {
+            "from": "ipc",
+            "to": "agent"
+          },
+          {
+            "from": "ipc",
+            "to": "idx"
+          },
+          {
+            "from": "agent",
+            "to": "saga"
+          },
+          {
+            "from": "saga",
+            "to": "journal"
+          },
+          {
+            "from": "agent",
+            "to": "ollama"
+          },
+          {
+            "from": "agent",
+            "to": "cloud"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ingrassia",
+      "label": "Ingrassia",
+      "category": "Project",
+      "eyebrow": "Project · 6 of 8",
+      "title": "Ingrassia",
+      "x": 440.0,
+      "y": 190.0,
+      "radius": 84.0,
+      "mesh": "coin",
+      "body": [
+        "A communication workstation for people who can't speak or hear easily. It turns picture and word choices into spoken sentences, and it works fully offline: no cloud and no tracking.",
+        "Speech falls back from a native Rust engine to the browser's voices. A grammar engine rewrites Hindi and German sentences to match the speaker's gender, and caregivers can lock settings behind a PIN."
+      ],
+      "facts": [
+        {
+          "label": "Role",
+          "value": "Founder and lead developer"
+        },
+        {
+          "label": "Runs on",
+          "value": "Web · Android · Desktop"
+        },
+        {
+          "label": "Stack",
+          "value": "React 19 · TypeScript · Tauri v2 · Rust · Vite 7 · Tailwind CSS 4"
+        },
+        {
+          "label": "Storage",
+          "value": "SQLite on device, LocalStorage in the browser"
+        }
+      ],
+      "links": [
+        {
+          "label": "Source",
+          "url": "https://github.com/Ciel-441/Ingrassia",
+          "external": true
+        }
+      ],
+      "screenshots": [],
+      "parts": [
+        {
+          "id": "ingrassia/speech",
+          "label": "Speech, offline",
+          "eyebrow": "Ingrassia · 1 of 4",
+          "title": "Speech, offline",
+          "shape": "cylinder",
+          "index": "01",
+          "body": [
+            "Speech is tried in layers: a native Rust plugin first, then the browser's own voices, then a neural stream. One tap primes the audio context, so later sentences play straight away even when browsers block autoplay."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "ingrassia/grammar",
+          "label": "Grammar that fits the speaker",
+          "eyebrow": "Ingrassia · 2 of 4",
+          "title": "Grammar that fits the speaker",
+          "shape": "prism",
+          "index": "02",
+          "body": [
+            "Translators default to masculine forms. Ingrassia rewrites them to match the speaker's gender: Hindi verbs and adjectives in Devanagari (रहा to रही, थका to थकी) and German nouns (Arzt to Ärztin)."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "ingrassia/signs",
+          "label": "Sign language",
+          "eyebrow": "Ingrassia · 3 of 4",
+          "title": "Sign language",
+          "shape": "torus",
+          "index": "03",
+          "body": [
+            "A sign-language library with everyday phrases, greetings, urgent needs and the full ASL alphabet, each with handshape and movement notes."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "ingrassia/safety",
+          "label": "Safety",
+          "eyebrow": "Ingrassia · 4 of 4",
+          "title": "Safety",
+          "shape": "cube",
+          "index": "04",
+          "body": [
+            "An emergency medical profile that can be read aloud to first responders, a caregiver PIN that guards settings, and QR codes that move a whole profile between devices without internet or Bluetooth."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        }
+      ],
+      "callouts": [
+        {
+          "title": "Offline speech",
+          "detail": "Native Rust speech first, then the browser's own voices."
+        },
+        {
+          "title": "Gender grammar",
+          "detail": "Rewrites Hindi and German inflections to fit the speaker."
+        },
+        {
+          "title": "Sign language",
+          "detail": "ASL alphabet and everyday signs, with movement notes."
+        },
+        {
+          "title": "Safety",
+          "detail": "Medical ID read aloud, caregiver PIN, QR backup."
+        }
+      ],
+      "architecture": {
+        "caption": "Inside Ingrassia",
+        "nodes": [
+          {
+            "id": "client",
+            "label": "React client",
+            "sub": "Tailwind · portals",
+            "x": 160,
+            "y": 30,
+            "detail": "Large, high-contrast touch targets for low vision."
+          },
+          {
+            "id": "speech",
+            "label": "Speech core",
+            "sub": "Rust → Web Speech",
+            "x": 50,
+            "y": 100,
+            "detail": "Native speech first, then browser voices, then neural streams."
+          },
+          {
+            "id": "grammar",
+            "label": "Grammar engine",
+            "sub": "gender · Devanagari",
+            "x": 160,
+            "y": 100,
+            "detail": "Re-inflects verbs and adjectives to match the speaker."
+          },
+          {
+            "id": "safety",
+            "label": "Safety",
+            "sub": "medical ID · PIN",
+            "x": 270,
+            "y": 100,
+            "detail": "Emergency dossier, caregiver lock and QR transfer."
+          },
+          {
+            "id": "data",
+            "label": "Hybrid data layer",
+            "sub": "SQLite | LocalStorage",
+            "x": 160,
+            "y": 170,
+            "detail": "Same data on desktop, Android and in the browser."
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "speech"
+          },
+          {
+            "from": "client",
+            "to": "grammar"
+          },
+          {
+            "from": "client",
+            "to": "safety"
+          },
+          {
+            "from": "speech",
+            "to": "data"
+          },
+          {
+            "from": "grammar",
+            "to": "data"
+          },
+          {
+            "from": "safety",
+            "to": "data"
+          }
+        ]
+      }
+    },
+    {
+      "id": "uip",
+      "label": "UIP",
+      "category": "Project",
+      "eyebrow": "Project · 7 of 8",
+      "title": "UIP",
+      "x": 250.0,
+      "y": 330.0,
+      "radius": 84.0,
+      "mesh": "uip_solid.cmsh",
+      "body": [
+        "Unified Intelligence Platform: a knowledge graph engine for many teams at once. It reads documents, turns them into connected facts, and answers questions from the graph with local models, so data stays on the machine.",
+        "Teams work in isolated rooms with roles, chat and call each other in real time, and explore the graph in 2D or 3D."
+      ],
+      "facts": [
+        {
+          "label": "Role",
+          "value": "Founder"
+        },
+        {
+          "label": "Stack",
+          "value": "FastAPI · Next.js 15 · Neo4j 5 · PostgreSQL 16 · Ollama · WebRTC · WebSockets"
+        },
+        {
+          "label": "Runs with",
+          "value": "Docker Compose"
+        },
+        {
+          "label": "License",
+          "value": "MIT"
+        }
+      ],
+      "links": [
+        {
+          "label": "Source",
+          "url": "https://github.com/Ciel-441/UIP",
+          "external": true
+        }
+      ],
+      "screenshots": [],
+      "parts": [
+        {
+          "id": "uip/graph",
+          "label": "Knowledge graph",
+          "eyebrow": "UIP · 1 of 4",
+          "title": "Knowledge graph",
+          "shape": "sphere",
+          "index": "01",
+          "body": [
+            "One graph engine shared safely by many teams, on Neo4j. Every query carries its room, so one team never sees another team's data."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "uip/documents",
+          "label": "Documents",
+          "eyebrow": "UIP · 2 of 4",
+          "title": "Documents",
+          "shape": "cube",
+          "index": "02",
+          "body": [
+            "A background service picks up new PDFs, Word files and text, extracts people, organisations, places and how they relate, and keeps a citation back to the page each fact came from."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "uip/realtime",
+          "label": "Together, live",
+          "eyebrow": "UIP · 3 of 4",
+          "title": "Together, live",
+          "shape": "torus",
+          "index": "03",
+          "body": [
+            "Real-time collaboration over WebSockets and WebRTC."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "uip/rag",
+          "label": "Local graph RAG",
+          "eyebrow": "UIP · 4 of 4",
+          "title": "Local graph RAG",
+          "shape": "cone",
+          "index": "04",
+          "body": [
+            "Mention @SystemAI in a room to ask a question. It combines document search with multi-hop graph traversals and answers with local models (Qwen, Llama), so data stays on the machine."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        }
+      ],
+      "callouts": [
+        {
+          "title": "Rooms",
+          "detail": "Isolated workspaces with Owner, Editor and Observer roles."
+        },
+        {
+          "title": "Graph RAG",
+          "detail": "Neo4j traversals and local Ollama models: nothing leaves the machine."
+        },
+        {
+          "title": "Live together",
+          "detail": "WebSocket chat, voice notes, WebRTC calls and screen sharing."
+        },
+        {
+          "title": "2D and 3D graph",
+          "detail": "Canvas force layout and a Three.js spatial view."
+        }
+      ],
+      "architecture": {
+        "caption": "Inside UIP",
+        "nodes": [
+          {
+            "id": "web",
+            "label": "Next.js 15",
+            "sub": "2D · 3D graph",
+            "x": 50,
+            "y": 30,
+            "detail": "Force-directed canvas and a Three.js view of the graph."
+          },
+          {
+            "id": "api",
+            "label": "FastAPI",
+            "sub": "JWT · RBAC",
+            "x": 160,
+            "y": 30,
+            "detail": "Async gateway; every query is fenced to its room."
+          },
+          {
+            "id": "ws",
+            "label": "Realtime hub",
+            "sub": "WebSockets · WebRTC",
+            "x": 270,
+            "y": 30,
+            "detail": "Chat, presence, voice notes and calls."
+          },
+          {
+            "id": "disc",
+            "label": "Discovery",
+            "sub": "document ingest",
+            "x": 50,
+            "y": 100,
+            "detail": "Reads PDFs and Word files and extracts entities and relations."
+          },
+          {
+            "id": "rag",
+            "label": "Graph RAG",
+            "sub": "@SystemAI",
+            "x": 160,
+            "y": 100,
+            "detail": "Answers from the graph with citations back to the source."
+          },
+          {
+            "id": "twin",
+            "label": "Digital twins",
+            "sub": "simulations",
+            "x": 270,
+            "y": 100,
+            "detail": "Projects systems forward in time."
+          },
+          {
+            "id": "pg",
+            "label": "PostgreSQL 16",
+            "sub": "users · documents",
+            "x": 50,
+            "y": 170,
+            "detail": "Users, rooms, roles and documents."
+          },
+          {
+            "id": "neo",
+            "label": "Neo4j 5",
+            "sub": "entities · relations",
+            "x": 160,
+            "y": 170,
+            "detail": "The knowledge graph."
+          },
+          {
+            "id": "llm",
+            "label": "Ollama",
+            "sub": "local models",
+            "x": 270,
+            "y": 170,
+            "detail": "On-premise extraction and reasoning."
+          }
+        ],
+        "edges": [
+          {
+            "from": "web",
+            "to": "api"
+          },
+          {
+            "from": "api",
+            "to": "ws"
+          },
+          {
+            "from": "api",
+            "to": "disc"
+          },
+          {
+            "from": "api",
+            "to": "rag"
+          },
+          {
+            "from": "api",
+            "to": "twin"
+          },
+          {
+            "from": "disc",
+            "to": "pg"
+          },
+          {
+            "from": "disc",
+            "to": "neo"
+          },
+          {
+            "from": "rag",
+            "to": "neo"
+          },
+          {
+            "from": "rag",
+            "to": "llm"
+          },
+          {
+            "from": "twin",
+            "to": "neo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "frame",
+      "label": "The fourth wall",
+      "category": "This canvas",
+      "eyebrow": "This canvas · 8 of 8",
+      "title": "The fourth wall",
+      "x": 0.0,
+      "y": 385.0,
+      "radius": 82.0,
+      "mesh": "frame.cmsh",
+      "body": [
+        "This whole page is one canvas, drawn by Rust compiled to WebAssembly. The frame you just zoomed into shows the canvas itself, so you can keep going forever."
+      ],
+      "facts": [
+        {
+          "label": "Built with",
+          "value": "Rust · WebAssembly · WebGL2"
+        }
+      ],
+      "links": [
+        {
+          "label": "Source",
+          "url": "https://github.com/Ciel-441/ciel-canvas",
+          "external": true
+        }
+      ],
+      "screenshots": [],
+      "parts": [
+        {
+          "id": "frame/deep-zoom",
+          "label": "Zooming forever",
+          "eyebrow": "This canvas · 1 of 4",
+          "title": "Zooming forever",
+          "shape": "cube",
+          "index": "01",
+          "body": [
+            "Computers lose precision with very large and very small numbers, so a normal canvas starts to shake after a few zoom levels. Here every object keeps its own coordinate space, and the camera hands itself from parent to child as you zoom."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "frame/flight",
+          "label": "How the camera flies",
+          "eyebrow": "This canvas · 2 of 4",
+          "title": "How the camera flies",
+          "shape": "torus",
+          "index": "02",
+          "body": [
+            "When you click something far away, the camera pulls back a little, moves, and comes back in: the smooth zoom path from van Wijk and Nuij's 2003 paper. It feels shorter than a straight line, because it is."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "frame/glass",
+          "label": "Liquid glass",
+          "eyebrow": "This canvas · 3 of 4",
+          "title": "Liquid glass",
+          "shape": "sphere",
+          "index": "03",
+          "body": [
+            "The panel you are reading is drawn by a shader: a rounded shape that bends the light behind it at its edges. When it appears it is one shape with the object, then it pulls away like a drop of water."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        },
+        {
+          "id": "frame/inside",
+          "label": "Inside",
+          "eyebrow": "This canvas · 4 of 4",
+          "title": "Inside",
+          "shape": "prism",
+          "index": "04",
+          "body": [
+            "Look at the bottom left. Those are this page's live numbers: frames per second, the time each frame takes, how deep you are, and how many times you have gone round."
+          ],
+          "facts": [],
+          "links": [],
+          "screenshots": [],
+          "parts": []
+        }
+      ],
+      "callouts": [
+        {
+          "title": "Droste loop",
+          "detail": "The frame shows this canvas, so you can zoom in forever."
+        },
+        {
+          "title": "Smooth flights",
+          "detail": "van Wijk and Nuij: zoom out, move, zoom back in."
+        },
+        {
+          "title": "Dual Kawase blur",
+          "detail": "Depth of field and frosted glass in a few cheap passes."
+        },
+        {
+          "title": "Rust → WebAssembly",
+          "detail": "One WebGL2 canvas from about 400 KB of WebAssembly."
+        }
+      ],
+      "architecture": {
+        "caption": "One frame of this page",
+        "nodes": [
+          {
+            "id": "json",
+            "label": "content.json",
+            "sub": "all text",
+            "x": 50,
+            "y": 30,
+            "detail": "Everything on this page comes from one data file."
+          },
+          {
+            "id": "world",
+            "label": "World tree",
+            "sub": "local coordinates",
+            "x": 160,
+            "y": 30,
+            "detail": "Each object keeps its own coordinate space."
+          },
+          {
+            "id": "cam",
+            "label": "Camera",
+            "sub": "van Wijk–Nuij",
+            "x": 270,
+            "y": 30,
+            "detail": "Anchored to the object you are inside, so deep zoom never shakes."
+          },
+          {
+            "id": "layers",
+            "label": "Scene layers",
+            "sub": "tree · meshes",
+            "x": 270,
+            "y": 100,
+            "detail": "The tree, the objects and the blueprints, in two layers."
+          },
+          {
+            "id": "dof",
+            "label": "Depth of field",
+            "sub": "dual Kawase",
+            "x": 160,
+            "y": 100,
+            "detail": "Blurs the back layer when something is open."
+          },
+          {
+            "id": "comp",
+            "label": "Composite",
+            "sub": "grid · lines",
+            "x": 50,
+            "y": 100,
+            "detail": "Grid, blurred back layer, sharp front layer."
+          },
+          {
+            "id": "frost",
+            "label": "Frost",
+            "sub": "4 blur passes",
+            "x": 50,
+            "y": 170,
+            "detail": "Blur behind the glass panel."
+          },
+          {
+            "id": "glass",
+            "label": "Liquid glass",
+            "sub": "SDF refraction",
+            "x": 160,
+            "y": 170,
+            "detail": "Bends the light at the panel's edges."
+          },
+          {
+            "id": "html",
+            "label": "HTML overlay",
+            "sub": "text · a11y",
+            "x": 270,
+            "y": 170,
+            "detail": "Real text on top, readable by screen readers."
+          }
+        ],
+        "edges": [
+          {
+            "from": "json",
+            "to": "world"
+          },
+          {
+            "from": "world",
+            "to": "cam"
+          },
+          {
+            "from": "cam",
+            "to": "layers"
+          },
+          {
+            "from": "layers",
+            "to": "dof"
+          },
+          {
+            "from": "dof",
+            "to": "comp"
+          },
+          {
+            "from": "comp",
+            "to": "frost"
+          },
+          {
+            "from": "frost",
+            "to": "glass"
+          },
+          {
+            "from": "glass",
+            "to": "html"
+          }
+        ]
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": "salivo",
+      "to": "kiln",
+      "label": "backend",
+      "control_offset_y": 60.0
+    }
+  ]
+}
