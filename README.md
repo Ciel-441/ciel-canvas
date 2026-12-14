@@ -22,4 +22,21 @@ trunk build --release        # production build in dist/
 python tools/check_budget.py # size budgets (wasm under 1 MB)
 ```
 
+Run `check_budget.py` after a release build: a `trunk serve` build is unoptimized and fails the budgets.
+
 All text lives in `content/content.json`. After editing it, run `tools/gen_static.py` again.
+
+## Layout
+
+- `src/`: the Rust app (camera, world tree, overlays, search palette, HUD, input, accessibility).
+- `shaders/`: GLSL for the grid, glass panels, tree, schematics and meshes.
+- `assets/`: fonts, logos, meshes and the avatar.
+- `tools/`: Python scripts that prepare assets, generate the static list view and check sizes.
+
+## Deploy
+
+Every push to `main` builds the release bundle and checks the size budgets in GitHub Actions. The site is not live yet. Deployment to Cloudflare Pages turns on once the repository has the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets.
+
+## License
+
+MIT
