@@ -4,6 +4,7 @@ pub mod blur;
 pub mod frame;
 pub mod glass;
 pub mod grid;
+pub mod hero;
 pub mod mesh;
 pub mod procgen;
 pub mod schematic;

@@ -155,6 +155,12 @@ html.no-webgl #list-to-canvas-btn {
   font-weight: 400;
   font-variation-settings: "opsz" 72;
   color: var(--paper);
+  transition: color 900ms ease;
+}
+
+/* The liquid glass name is drawn in the canvas; the text stays in the DOM for screen readers. */
+.hero-glass .hero-name {
+  color: transparent;
 }
 
 .hero-tagline {
@@ -196,6 +202,11 @@ html.no-webgl #list-to-canvas-btn {
   color: var(--paper-3);
   pointer-events: none;
   user-select: none;
+}
+
+/* Phones: the label runs down the outer side of the connection curve */
+.conn-label.conn-vertical {
+  writing-mode: vertical-rl;
 }
 
 /* Object & part labels (Section 6.1) */
@@ -643,6 +654,13 @@ html.no-webgl #list-to-canvas-btn {
   }
 }
 
+/* On short phones the constellation runs under the hint line: the rest is reached by dragging */
+@media (max-width: 767px) and (max-height: 740px) {
+  .hud-hint {
+    display: none;
+  }
+}
+
 /* Liquid glass panel overlay (Section 11.5) */
 .glass-panel {
   position: fixed;
@@ -931,6 +949,11 @@ html.no-webgl #list-to-canvas-btn {
 @media (max-width: 767px) {
   .glass-panel {
     padding: 24px 24px 24px;
+  }
+  /* Tighter label stacks so two rows of icons and labels fit the phone's start view */
+  .obj-label:not(.part-label) {
+    padding: 2px 8px;
+    gap: 0;
   }
   .panel-title {
     font-size: 28px;

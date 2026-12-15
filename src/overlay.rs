@@ -3,6 +3,7 @@ use crate::gfx::glass::{GlassRect, LiquidGlass};
 use crate::hud::{ICON_ARROW_LEFT, ICON_CLOSE, ICON_EXT, ICON_HOME, ICON_KEYBOARD};
 use crate::motion::ease;
 use crate::content::ArchData;
+use crate::gfx::hero::HeroGeom;
 use crate::world::{NodeId, ObjectKind, World};
 use glam::DVec2;
 use std::collections::HashMap;
@@ -56,9 +57,16 @@ pub struct Overlay {
     hero_caret_el: HtmlElement,
     hero_tag_el: HtmlElement,
     hero_cache: CachedTransform,
+    /// Layout of `.hero-name` inside the hero block (CSS px), measured on resize, font load and when
+    /// the glass appears: `[block w, block h, name x, name y, name w, name h]`. Never read per frame.
+    hero_meas: [f64; 6],
+    hero_dirty: std::rc::Rc<std::cell::Cell<bool>>,
+    hero_glass_on: bool,
+    pub hero_geom: HeroGeom,
 
     conn_label_el: HtmlElement,
     conn_cache: CachedTransform,
+    conn_vertical: bool,
 
     labels: HashMap<NodeId, LabelItem>,
     sch_tags: Vec<SchTagItem>,
@@ -157,6 +165,18 @@ impl Overlay {
         let hero_caret_el = hero_el.query_selector(".hero-caret")?.unwrap().dyn_into::<HtmlElement>()?;
         let hero_tag_el = hero_el.query_selector(".hero-tagline")?.unwrap().dyn_into::<HtmlElement>()?;
         root.append_child(&hero_el)?;
+        let hero_dirty = std::rc::Rc::new(std::cell::Cell::new(true));
+        // Web fonts change the name's width: measure again once they are loaded.
+        if let Ok(fonts) = js_sys::Reflect::get(doc, &"fonts".into()) {
+            if let Ok(ready) = js_sys::Reflect::get(&fonts, &"ready".into()) {
+                if let Ok(ready) = ready.dyn_into::<js_sys::Promise>() {
+                    let flag = hero_dirty.clone();
+                    let cb = Closure::<dyn FnMut(JsValue)>::new(move |_| flag.set(true));
+                    let _ = ready.then(&cb);
+                    cb.forget();
+                }
+            }
+        }
 
         // Connection label ('backend' between salivo and kiln)
         let conn_label_el = doc.create_element("div")?.dyn_into::<HtmlElement>()?;
@@ -406,8 +426,13 @@ impl Overlay {
             hero_caret_el,
             hero_tag_el,
             hero_cache: CachedTransform::default(),
+            hero_meas: [0.0; 6],
+            hero_dirty,
+            hero_glass_on: false,
+            hero_geom: HeroGeom::default(),
             conn_label_el,
             conn_cache: CachedTransform::default(),
+            conn_vertical: false,
             labels,
             sch_tags,
             hot_tag,
@@ -488,6 +513,48 @@ impl Overlay {
         let op = alpha * zoom_fade;
         let _ = self.hero_el.style().set_property("pointer-events", "none");
         apply_transform_if_dirty(&self.hero_el, &mut self.hero_cache, sp.x, sp.y + 20.0, rel_scale, op, moving, 0);
+
+        // Line box of the DOM name on screen, for the liquid glass drawn over it.
+        if self.hero_dirty.replace(false) {
+            let (bw, bh) = (self.hero_el.offset_width() as f64, self.hero_el.offset_height() as f64);
+            let n = &self.hero_name_el;
+            self.hero_meas = [
+                bw,
+                bh,
+                n.offset_left() as f64,
+                n.offset_top() as f64,
+                n.offset_width() as f64,
+                n.offset_height() as f64,
+            ];
+        }
+        let [bw, bh, nx, ny, nw, nh] = self.hero_meas;
+        let y_el = sp.y + 20.0;
+        self.hero_geom = HeroGeom {
+            rect: [
+                sp.x + rel_scale * (nx - bw * 0.5),
+                y_el + bh * 0.5 + rel_scale * (ny - bh * 0.5),
+                rel_scale * nw,
+                rel_scale * nh,
+            ],
+            alpha: op,
+            valid: nw > 1.0 && nh > 1.0,
+        };
+    }
+
+    /// Measure the DOM name again on the next frame (resize, new text).
+    pub fn mark_hero_dirty(&self) {
+        self.hero_dirty.set(true);
+    }
+
+    /// Fade the DOM name out (or back in) while the glass replaces it; the text stays for screen readers.
+    pub fn set_hero_glass(&mut self, on: bool, fade_ms: f64) {
+        if on == self.hero_glass_on {
+            return;
+        }
+        self.hero_glass_on = on;
+        let _ = self.hero_name_el.style().set_property("transition-duration", &format!("{fade_ms:.0}ms"));
+        let _ = self.hero_el.class_list().toggle_with_force("hero-glass", on);
+        self.hero_dirty.set(true);
     }
 
     pub fn update_connection_label(&mut self, world: &World, cam: &Camera, vp: Viewport, alpha: f64, moving: bool) {
@@ -500,7 +567,14 @@ impl Overlay {
         let inv = 1.0 - t;
         let mid = a * (inv * inv) + ctrl * (2.0 * inv * t) + b * (t * t);
         let sp = cam.world_to_screen(world, 0, mid, vp);
-        apply_transform_if_dirty(&self.conn_label_el, &mut self.conn_cache, sp.x - 14.0, sp.y, 1.0, alpha, moving, 1);
+        // On phones the text runs down the outer side of the curve, clear of the labels between the rows.
+        let phone = vp.is_phone();
+        if phone != self.conn_vertical {
+            self.conn_vertical = phone;
+            let _ = self.conn_label_el.class_list().toggle_with_force("conn-vertical", phone);
+        }
+        let dx = if phone { 12.0 } else { 14.0 };
+        apply_transform_if_dirty(&self.conn_label_el, &mut self.conn_cache, sp.x - dx, sp.y, 1.0, alpha, moving, 1);
     }
 
     pub fn update_label(

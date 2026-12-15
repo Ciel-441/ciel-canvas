@@ -582,10 +582,15 @@ pub async fn fetch_bytes(url: &str) -> Result<Vec<u8>, JsValue> {
 }
 
 pub fn load_image_to_texture(gl: std::rc::Rc<glow::Context>, tex: glow::Texture, url: &str, on_done: Box<dyn FnOnce()>) {
+    load_image_checked(gl, tex, url, Box::new(move |_| on_done()));
+}
+
+/// Like `load_image_to_texture`, but `on_done` learns whether the image was uploaded.
+pub fn load_image_checked(gl: std::rc::Rc<glow::Context>, tex: glow::Texture, url: &str, on_done: Box<dyn FnOnce(bool)>) {
     let img = match HtmlImageElement::new() {
         Ok(i) => i,
         Err(_) => {
-            on_done();
+            on_done(false);
             return;
         }
     };
@@ -611,12 +616,12 @@ pub fn load_image_to_texture(gl: std::rc::Rc<glow::Context>, tex: glow::Texture,
             gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
         }
         if let Some(f) = cb_ok.borrow_mut().take() {
-            f();
+            f(true);
         }
     });
     let onerror = Closure::once(move || {
         if let Some(f) = cb_err.borrow_mut().take() {
-            f();
+            f(false);
         }
     });
     img.set_onload(Some(onload.as_ref().unchecked_ref()));

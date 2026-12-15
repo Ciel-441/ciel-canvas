@@ -1,5 +1,5 @@
 use crate::motion::ease;
-use crate::world::{NodeId, World};
+use crate::world::{NodeId, World, PHONE_NAME_Y};
 use glam::DVec2;
 
 /// Relative-coordinate camera (Section 5.2) + van Wijk & Nuij flight (Section 9.4).
@@ -97,8 +97,8 @@ impl Camera {
     pub fn start_view_pose(_world: &World, vp: Viewport) -> (DVec2, f64) {
         let scale = Self::start_scale(vp);
         if vp.is_phone() {
-            // Hero name sits at y=-395 around 0.29*H so 2-column gallery fits cleanly below above hint
-            let cam_y = -395.0 + (0.21 * vp.height) / scale;
+            // Hero name sits at y=-395 around 0.26*H so 2-column gallery fits cleanly below above hint
+            let cam_y = PHONE_NAME_Y + (0.24 * vp.height) / scale;
             (DVec2::new(0.0, cam_y), scale)
         } else {
             // Place name (0, -70) at 42% viewport height:
@@ -110,8 +110,10 @@ impl Camera {
     pub fn start_scale(vp: Viewport) -> f64 {
         if vp.is_phone() {
             let sx = (vp.width * 0.88) / 510.0;
-            let sy = (vp.height * 0.72) / 1330.0;
-            return sx.min(sy).max(0.05);
+            let sy = (vp.height * 0.82) / 1500.0;
+            // Labels have fixed pixel sizes, so a row needs about 98 px: on short phones the
+            // constellation runs past the bottom and the rest is reached by dragging.
+            return sx.min(sy).max(0.44);
         }
         let pad_w = vp.width * 0.86;
         // When name (y = -70) sits at 0.42*H:
@@ -144,7 +146,13 @@ impl Camera {
             (0.34, 0.50, 0.24)
         };
 
-        let target_screen_r = vp.height * radius_frac;
+        let target_screen_r = if vp.is_phone() {
+            // Two coin columns sit at 1.24 R on each side: keep them inside the width, and keep the
+            // object between the header and the bottom sheet (top edge at 0.38 H - 12).
+            (vp.width * 0.29).min(vp.height * 0.16 - 16.0).min(vp.height * 0.22 - 60.0)
+        } else {
+            vp.height * radius_frac
+        };
         let scale_in_parent = target_screen_r / node.local_radius.max(1e-6);
 
         // screen = center + (node.local_pos - cam_offset_in_parent) * scale_in_parent
@@ -410,9 +418,14 @@ impl Camera {
             let margin = if phone { DVec2::new(60.0, 90.0) } else { DVec2::new(170.0, 150.0) };
             let (lo, hi) = (lo - margin, hi + margin);
             let half = self.view_px * 0.5 / self.scale.max(1e-9);
-            let (min_c, max_c) = (lo + half, hi - half);
+            let (mut min_c, mut max_c) = (lo + half, hi - half);
             let vp = Viewport { width: self.view_px.x, height: self.view_px.y };
             let (home, _) = Self::start_view_pose(world, vp);
+            if phone {
+                // On a short phone the start view may sit outside the margins; it must stay reachable.
+                min_c = min_c.min(home);
+                max_c = max_c.max(home);
+            }
             let axis = |v: f64, a: f64, b: f64, h: f64| if a > b { h } else { v.clamp(a, b) };
             DVec2::new(axis(c.x, min_c.x, max_c.x, home.x), axis(c.y, min_c.y, max_c.y, home.y))
         } else {

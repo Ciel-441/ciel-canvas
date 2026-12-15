@@ -558,7 +558,7 @@ impl Gen {
 
 fn build_tree_geometry(world: &World, is_phone: bool) -> (Vec<f32>, Vec<u32>) {
     let (base, hub) = if is_phone {
-        (DVec2::new(0.0, 645.0), DVec2::new(0.0, -175.0))
+        (DVec2::new(0.0, crate::world::PHONE_FRAME_Y + 80.0), DVec2::new(0.0, -175.0))
     } else {
         (DVec2::new(0.0, 515.0), DVec2::new(0.0, 260.0))
     };

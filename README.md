@@ -17,12 +17,15 @@ Needs Rust with the `wasm32-unknown-unknown` target, [Trunk](https://trunkrs.dev
 
 ```sh
 python tools/gen_static.py   # list view and no-WebGL fallback from content/content.json
+python tools/build_hero_sdf.py # glass name distance field in assets/hero/ (rerun after changing the name or its font)
 trunk serve                  # dev server on http://localhost:8080
 trunk build --release        # production build in dist/
 python tools/check_budget.py # size budgets (wasm under 1 MB)
 ```
 
 Run `check_budget.py` after a release build: a `trunk serve` build is unoptimized and fails the budgets.
+
+Open `/?parallax-debug` (or `/?parallax-debug#salivo`) to hold the depth parallax at a fixed offset; it is how screenshots check the mesh tilt in a headless browser.
 
 All text lives in `content/content.json`. After editing it, run `tools/gen_static.py` again.
 

@@ -219,22 +219,24 @@ impl World {
 
     pub fn relayout_for_viewport(&mut self, is_phone: bool) {
         if is_phone {
-            self.name_pos = DVec2::new(0.0, -395.0);
+            self.name_pos = DVec2::new(0.0, PHONE_NAME_Y);
             for n in &mut self.nodes {
                 if n.depth != 1 {
                     continue;
                 }
-                match n.slug.as_str() {
-                    "about" => { n.local_pos = DVec2::new(0.0, -600.0); n.local_radius = 60.0; }
-                    "salivo" => { n.local_pos = DVec2::new(-148.0, -40.0); n.local_radius = 62.0; }
-                    "csotic" => { n.local_pos = DVec2::new(148.0, -40.0); n.local_radius = 62.0; }
-                    "kiln" => { n.local_pos = DVec2::new(-148.0, 175.0); n.local_radius = 58.0; }
-                    "ingrassia" => { n.local_pos = DVec2::new(148.0, 175.0); n.local_radius = 58.0; }
-                    "skills" => { n.local_pos = DVec2::new(-148.0, 385.0); n.local_radius = 58.0; }
-                    "uip" => { n.local_pos = DVec2::new(148.0, 385.0); n.local_radius = 58.0; }
-                    "frame" => { n.local_pos = DVec2::new(0.0, 565.0); n.local_radius = 58.0; }
-                    _ => {}
-                }
+                let (x, y, r) = match n.slug.as_str() {
+                    "about" => (0.0, PHONE_ABOUT_Y, 60.0),
+                    "salivo" => (-PHONE_COL_X, PHONE_ROW_Y[0], PHONE_RADIUS),
+                    "csotic" => (PHONE_COL_X, PHONE_ROW_Y[0], PHONE_RADIUS),
+                    "kiln" => (-PHONE_COL_X, PHONE_ROW_Y[1], PHONE_RADIUS),
+                    "ingrassia" => (PHONE_COL_X, PHONE_ROW_Y[1], PHONE_RADIUS),
+                    "skills" => (-PHONE_COL_X, PHONE_ROW_Y[2], PHONE_RADIUS),
+                    "uip" => (PHONE_COL_X, PHONE_ROW_Y[2], PHONE_RADIUS),
+                    "frame" => (0.0, PHONE_FRAME_Y, PHONE_RADIUS),
+                    _ => continue,
+                };
+                n.local_pos = DVec2::new(x, y);
+                n.local_radius = r;
             }
         } else {
             self.name_pos = DVec2::new(0.0, -70.0);
@@ -244,6 +246,16 @@ impl World {
                     n.local_radius = n.desktop_radius;
                 }
             }
+        }
+        // Parts follow their parent's current radius; node ids are depth-first, so parents come first.
+        for id in 0..self.nodes.len() {
+            if self.nodes[id].depth < 2 {
+                continue;
+            }
+            let parent_radius = self.nodes[self.nodes[id].parent.unwrap_or(0)].local_radius;
+            let (pos, radius) = part_layout(is_phone, self.nodes[id].sibling_index, self.nodes[id].sibling_count, parent_radius);
+            self.nodes[id].local_pos = pos;
+            self.nodes[id].local_radius = radius;
         }
     }
 
@@ -271,18 +283,7 @@ fn add_part_recursive(
     count: usize,
     depth: u32,
 ) {
-    // Parts sit on a clear arc to the object's left without overlapping the focused sculpture (Section 6.4).
-    let child_radius = parent_radius / 7.2;
-    let arc_radius = parent_radius * 1.48;
-    let spread = if count <= 1 {
-        0.0
-    } else {
-        (idx as f64 / (count - 1) as f64) * 2.0 - 1.0
-    };
-    let max_half_angle = 0.56; // ~32 deg shallow arc on left side
-    let angle = std::f64::consts::PI - spread * max_half_angle;
-    let lx = arc_radius * angle.cos();
-    let ly = arc_radius * angle.sin();
+    let (local_pos, child_radius) = part_layout(false, idx, count, parent_radius);
 
     let mesh_name = "coin".to_string();
 
@@ -299,9 +300,9 @@ fn add_part_recursive(
         depth,
         sibling_index: idx,
         sibling_count: count,
-        local_pos: DVec2::new(lx, ly),
+        local_pos,
         local_radius: child_radius,
-        desktop_pos: DVec2::new(lx, ly),
+        desktop_pos: local_pos,
         desktop_radius: child_radius,
         mesh_name,
         shape_index: part.index.clone(),
@@ -320,4 +321,33 @@ fn add_part_recursive(
     for (s_idx, sub) in part.parts.iter().enumerate() {
         add_part_recursive(nodes, node_id, child_radius, sub, s_idx, sub_count, depth + 1);
     }
+}
+
+/// Phone constellation (world units): name, About, two columns of three, then the Frame.
+pub const PHONE_NAME_Y: f64 = -395.0;
+pub const PHONE_ABOUT_Y: f64 = -600.0;
+pub const PHONE_COL_X: f64 = 148.0;
+pub const PHONE_RADIUS: f64 = 56.0;
+/// Row centers; the spacing leaves room for a two line label under each icon at phone scale.
+pub const PHONE_ROW_Y: [f64; 3] = [-20.0, 202.0, 424.0];
+pub const PHONE_FRAME_Y: f64 = 646.0;
+
+/// Local position and radius of part `idx` of `count` around a parent of radius `parent_radius`.
+/// Desktop: a shallow arc left of the object. Phone: two columns beside it, 01 left, 02 right and so on,
+/// so every coin stays inside the screen width and above the bottom sheet.
+pub fn part_layout(is_phone: bool, idx: usize, count: usize, parent_radius: f64) -> (DVec2, f64) {
+    let child_radius = parent_radius / 7.2;
+    if is_phone {
+        let rows = count.div_ceil(2);
+        let spacing = if rows > 1 { (0.52 * parent_radius).min(1.44 * parent_radius / (rows - 1) as f64) } else { 0.0 };
+        let x = if idx % 2 == 0 { -1.24 } else { 1.24 } * parent_radius;
+        let y = ((idx / 2) as f64 - (rows as f64 - 1.0) * 0.5) * spacing;
+        return (DVec2::new(x, y), child_radius);
+    }
+    // The arc keeps the parts clear of the focused sculpture (Section 6.4).
+    let arc_radius = parent_radius * 1.48;
+    let spread = if count <= 1 { 0.0 } else { (idx as f64 / (count - 1) as f64) * 2.0 - 1.0 };
+    let max_half_angle = 0.56; // ~32 deg shallow arc on left side
+    let angle = std::f64::consts::PI - spread * max_half_angle;
+    (DVec2::new(arc_radius * angle.cos(), arc_radius * angle.sin()), child_radius)
 }

@@ -1,5 +1,6 @@
 use crate::camera::Viewport;
 use crate::gfx::compile_program;
+use crate::gfx::hero::HeroGlass;
 use crate::motion::ease;
 use glam::DVec2;
 use glow::HasContext;
@@ -421,6 +422,15 @@ pub struct GlassRenderer {
     u_sheet_radius: Option<glow::UniformLocation>,
     u_sheet_drop: [Option<glow::UniformLocation>; 3],
     u_sheet_alpha: Option<glow::UniformLocation>,
+    /// SDF texture of the hero name (uploaded after first paint, 1x1 transparent until then).
+    pub hero_tex: glow::Texture,
+    u_hero_tex: Option<glow::UniformLocation>,
+    u_hero_rect: Option<glow::UniformLocation>,
+    u_hero_map: Option<glow::UniformLocation>,
+    u_hero_ink: Option<glow::UniformLocation>,
+    u_hero_p: Option<glow::UniformLocation>,
+    u_hero_q: Option<glow::UniformLocation>,
+    u_hero_rip: [Option<glow::UniformLocation>; 4],
 }
 
 impl GlassRenderer {
@@ -431,8 +441,40 @@ impl GlassRenderer {
             include_str!("../../shaders/glass.frag"),
         )?;
         let empty_vao = unsafe { gl.create_vertex_array().map_err(|e| e.to_string())? };
+        let hero_tex = unsafe { gl.create_texture().map_err(|e| e.to_string())? };
+        unsafe {
+            gl.bind_texture(glow::TEXTURE_2D, Some(hero_tex));
+            gl.tex_image_2d(
+                glow::TEXTURE_2D,
+                0,
+                glow::RGBA as i32,
+                1,
+                1,
+                0,
+                glow::RGBA,
+                glow::UNSIGNED_BYTE,
+                glow::PixelUnpackData::Slice(Some(&[0, 0, 0, 0])),
+            );
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, glow::LINEAR as i32);
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::LINEAR as i32);
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE as i32);
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
+        }
         unsafe {
             Ok(Self {
+                hero_tex,
+                u_hero_tex: gl.get_uniform_location(prog, "u_hero_tex"),
+                u_hero_rect: gl.get_uniform_location(prog, "u_hero_rect"),
+                u_hero_map: gl.get_uniform_location(prog, "u_hero_map"),
+                u_hero_ink: gl.get_uniform_location(prog, "u_hero_ink"),
+                u_hero_p: gl.get_uniform_location(prog, "u_hero_p"),
+                u_hero_q: gl.get_uniform_location(prog, "u_hero_q"),
+                u_hero_rip: [
+                    gl.get_uniform_location(prog, "u_hero_rip[0]"),
+                    gl.get_uniform_location(prog, "u_hero_rip[1]"),
+                    gl.get_uniform_location(prog, "u_hero_rip[2]"),
+                    gl.get_uniform_location(prog, "u_hero_rip[3]"),
+                ],
                 u_scene: gl.get_uniform_location(prog, "u_scene"),
                 u_scene_blur: gl.get_uniform_location(prog, "u_scene_blur"),
                 u_res: gl.get_uniform_location(prog, "u_resolution"),
@@ -467,6 +509,7 @@ impl GlassRenderer {
         res_px: (f32, f32),
         dpr: f32,
         glass: &LiquidGlass,
+        hero: &HeroGlass,
     ) {
         unsafe {
             gl.disable(glow::DEPTH_TEST);
@@ -519,6 +562,26 @@ impl GlassRenderer {
                 );
             }
             gl.uniform_1_f32(self.u_sheet_alpha.as_ref(), glass.sheet_alpha as f32);
+
+            // Hero name: alpha 0 makes the shader skip it, so only that uniform is needed then.
+            gl.uniform_4_f32(self.u_hero_p.as_ref(), hero.alpha, hero.pour, hero.time, hero.motion);
+            if hero.alpha > 0.0 {
+                gl.active_texture(glow::TEXTURE2);
+                gl.bind_texture(glow::TEXTURE_2D, Some(self.hero_tex));
+                gl.uniform_1_i32(self.u_hero_tex.as_ref(), 2);
+                let r = hero.rect;
+                gl.uniform_4_f32(self.u_hero_rect.as_ref(), r[0], r[1], r[2], r[3]);
+                let m = hero.map;
+                gl.uniform_4_f32(self.u_hero_map.as_ref(), m[0], m[1], m[2], m[3]);
+                let k = hero.ink;
+                gl.uniform_4_f32(self.u_hero_ink.as_ref(), k[0], k[1], k[2], k[3]);
+                gl.uniform_4_f32(self.u_hero_q.as_ref(), hero.em, hero.spread_em, hero.pointer[0], hero.pointer[1]);
+                for i in 0..4 {
+                    let rp = hero.ripples[i];
+                    gl.uniform_3_f32(self.u_hero_rip[i].as_ref(), rp[0], rp[1], rp[2]);
+                }
+                gl.active_texture(glow::TEXTURE0);
+            }
 
             gl.bind_vertex_array(Some(self.empty_vao));
             gl.draw_arrays(glow::TRIANGLES, 0, 3);

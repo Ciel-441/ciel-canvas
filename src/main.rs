@@ -16,6 +16,7 @@ mod a11y;
 mod camera;
 mod content;
 mod palette;
+mod parallax;
 mod gfx;
 mod hud;
 mod input;
@@ -31,8 +32,9 @@ use gfx::blur::BlurRenderer;
 use gfx::frame::FrameRenderer;
 use gfx::glass::{GlassPhase, GlassRenderer, LiquidGlass};
 use gfx::grid::GridRenderer;
+use gfx::hero::{HeroGlass, HeroMeta};
 use gfx::mesh::{
-    fetch_bytes, load_image_to_texture, parse_cmsh, rotation_from_euler, GpuMesh, LineRenderer,
+    fetch_bytes, load_image_checked, load_image_to_texture, parse_cmsh, rotation_from_euler, GpuMesh, LineRenderer,
     MeshDrawParams, MeshRenderer,
 };
 use gfx::schematic::SchematicRenderer;
@@ -43,6 +45,7 @@ use hud::Hud;
 use input::{find_magnetic_target, hit_test_nodes, GestureMode, InputState};
 use motion::{ease, FollowSpring, Tween};
 use overlay::Overlay;
+use parallax::Parallax;
 use perf::PerfMonitor;
 use world::{NodeId, ObjectKind, World};
 
@@ -216,6 +219,8 @@ struct App {
     vp: Viewport,
     dpr: f64,
     reduced_motion: bool,
+    /// Spatial-depth vector shared by the grid, back layer, mesh tilt (and U3 particles).
+    parallax: Parallax,
     list_view: bool,
     palette: palette::Palette,
 
@@ -231,6 +236,7 @@ struct App {
     glass_gfx: GlassRenderer,
     frame_gfx: FrameRenderer,
     glass: LiquidGlass,
+    hero: HeroGlass,
 
     // UI layers
     overlay: Overlay,
@@ -329,19 +335,26 @@ impl App {
         }
         let pw = (vp.width * dpr).round() as i32;
         let ph = (vp.height * dpr).round() as i32;
-        if self.canvas.width() as i32 != pw || self.canvas.height() as i32 != ph {
+        let size_changed = self.canvas.width() as i32 != pw || self.canvas.height() as i32 != ph;
+        if size_changed {
             self.canvas.set_width(pw.max(1) as u32);
             self.canvas.set_height(ph.max(1) as u32);
-            let fdiv = self.perf.frost_divisor();
+        }
+        // Rebuild the targets when the canvas size or the quality step's frost divisor changes;
+        // otherwise a quality step that only changes the divisor would never take effect.
+        let fdiv = self.perf.frost_divisor();
+        if size_changed || fdiv != self.targets.frost_div {
             if let Ok(new_t) = PipelineTargets::new(&self.gl, pw, ph, fdiv) {
                 self.targets.destroy(&self.gl);
                 self.targets = new_t;
             }
-            let fw = if self.perf.frame_half_res() { (pw / 2).max(1) } else { pw.max(1) };
-            let fh = if self.perf.frame_half_res() { (ph / 2).max(1) } else { ph.max(1) };
-            self.frame_gfx.resize(&self.gl, fw, fh);
         }
+        // FrameRenderer::resize is a no-op when the size is unchanged, so the half-res quality step applies here too.
+        let fw = if self.perf.frame_half_res() { (pw / 2).max(1) } else { pw.max(1) };
+        let fh = if self.perf.frame_half_res() { (ph / 2).max(1) } else { ph.max(1) };
+        self.frame_gfx.resize(&self.gl, fw, fh);
         self.glass.resize_open_panel(vp, None);
+        self.overlay.mark_hero_dirty();
     }
 
     fn mark_activity(&mut self, now_ms: f64) {
@@ -845,6 +858,21 @@ impl App {
         }
     }
 
+    /// Liquid glass name: pours in once the typed opening is over (the DOM name fades out meanwhile),
+    /// then follows the DOM name. Until the SDF has loaded the DOM name stays visible.
+    fn step_hero(&mut self, now_ms: f64, dt_ms: f64) {
+        if !self.hero.shown && self.hero.ready() && self.opening.mode != OpeningMode::Playing {
+            let instant = self.opening.mode == OpeningMode::SkippedFade && !self.reduced_motion;
+            self.hero.show(instant, self.reduced_motion);
+            let fade_ms = if instant { 0.0 } else if self.reduced_motion { 150.0 } else { 900.0 };
+            self.overlay.set_hero_glass(true, fade_ms);
+        }
+        let pointer = self.input.pointer_inside.then_some(self.input.pointer_px);
+        let t_sec = (now_ms - self.start_ms) * 0.001;
+        let vp = (self.vp.width, self.vp.height);
+        self.hero.step(dt_ms, now_ms, t_sec, &self.overlay.hero_geom, vp, pointer, self.reduced_motion);
+    }
+
     fn step_and_render(&mut self, now_ms: f64) {
         let raw_dt_ms = (now_ms - self.last_frame_ms).clamp(1.0, 250.0);
         let dt_ms = raw_dt_ms.min(50.0);
@@ -954,6 +982,19 @@ impl App {
         animating |= self.tree_alpha.step(raw_dt_ms);
         animating |= self.schematic_grow.step(raw_dt_ms);
 
+        // Parallax P: calm while navigating so the canvas stays steady
+        let calm = !matches!(self.input.mode, GestureMode::Idle) || self.cam.flight.is_some();
+        let par_pointer = self.input.pointer_inside.then_some(self.input.pointer_px);
+        animating |= self.parallax.step(
+            dt_sec,
+            now_ms,
+            DVec2::new(self.vp.width, self.vp.height),
+            self.vp.is_phone(),
+            par_pointer,
+            calm,
+            self.reduced_motion,
+        );
+
         // Update tree cursor velocity & interactive shockwave/hover timers
         let ptr_world = if self.input.pointer_inside {
             self.cam.point_to_ancestor(
@@ -999,6 +1040,7 @@ impl App {
         // Update HTML overlay & HUD
         let moving = animating || self.cam.flight.is_some() || self.cam.inertia_vel.length() > 0.02;
         self.overlay.update_hero_pos(&self.world, &self.cam, self.vp, self.opening.grid_alpha, moving);
+        self.step_hero(now_ms, raw_dt_ms);
         self.overlay.update_connection_label(&self.world, &self.cam, self.vp, self.opening.hairline_alpha * (1.0 - self.dof_radius.current / 6.0).max(0.0) * zoom_label_fade(self.cam.scale / self.cam.base_scale), moving);
         let panel_left = if self.glass.alpha > 0.05 && !self.vp.is_phone() {
             Some(self.glass.rect.x)
@@ -1048,7 +1090,12 @@ impl App {
         // Apply automatic quality step DPR resize if quality step changed
         if let Some(win) = web_sys::window() {
             let (_, desired_dpr) = Self::compute_viewport_and_dpr(&win, &self.perf);
-            if (desired_dpr - self.dpr).abs() > 0.1 || self.perf.frost_divisor() != self.targets.frost_div {
+            let want_half = self.perf.frame_half_res();
+            let is_half = self.frame_gfx.feedback_a.width < self.targets.scene.width;
+            if (desired_dpr - self.dpr).abs() > 0.1
+                || self.perf.frost_divisor() != self.targets.frost_div
+                || want_half != is_half
+            {
                 self.resize();
             }
         }
@@ -1284,6 +1331,7 @@ impl App {
             res_px,
             self.dpr as f32,
             &self.glass,
+            &self.hero,
         );
         draws += 1;
         self.perf.draw_calls = draws;
@@ -1409,8 +1457,10 @@ impl App {
             // Each object turns a little toward the middle of the canvas and leans forward,
             // so its thickness and bevel show
             let base_yaw = if n.kind == ObjectKind::Part { 16.0 } else { (-n.local_pos.x / 620.0 * 20.0) as f32 };
-            let yaw = (v.hero_yaw.current + v.tilt_yaw.value + v.uip_spin_deg) as f32 + sway_deg + base_yaw;
-            let pitch = (v.hero_pitch.current + v.tilt_pitch.value) as f32 + 7.0;
+            // Parallax turns every object toward the viewer's angle (pointer or gyro)
+            let (par_x, par_y) = self.parallax.norm();
+            let yaw = (v.hero_yaw.current + v.tilt_yaw.value + v.uip_spin_deg) as f32 + sway_deg + base_yaw + par_x * parallax::TILT_DEG;
+            let pitch = (v.hero_pitch.current + v.tilt_pitch.value) as f32 + 7.0 - par_y * parallax::TILT_DEG;
             let rot = rotation_from_euler(yaw, pitch);
 
             // If this is the Picture Frame, draw live Droste canvas inside first
@@ -1468,7 +1518,7 @@ impl App {
             };
             let shadow_bot_css = sp_css.y + v.rise_px.current + (center_y as f64) * r_css * 0.92 + r_css * 0.175;
             let is_hov = self.input.hovered_node == Some(nid);
-            let gap = if n.kind == ObjectKind::About { 10.0 } else { 18.0 };
+            let gap = if n.kind == ObjectKind::About { 10.0 } else if self.vp.is_phone() { 6.0 } else { 18.0 };
             if n.kind == ObjectKind::Part {
                 // Parts sit in a column: their labels go beside them, never onto the next part
                 let lx = sp_css.x - r_css * 1.05 - 12.0;
@@ -1565,6 +1615,7 @@ pub fn start() -> Result<(), JsValue> {
 
     let reduced_motion = query_reduced_motion(&win);
     let is_touch = query_is_touch(&win);
+    let parallax_debug = win.location().search().map(|q| q.contains("parallax-debug")).unwrap_or(false);
     let perf = PerfMonitor::new();
     let (vp, dpr) = App::compute_viewport_and_dpr(&win, &perf);
     world.relayout_for_viewport(vp.is_phone());
@@ -1814,6 +1865,7 @@ pub fn start() -> Result<(), JsValue> {
         vp,
         dpr,
         reduced_motion,
+        parallax: Parallax::new(is_touch, parallax_debug),
         list_view: false,
         palette,
         targets,
@@ -1827,6 +1879,7 @@ pub fn start() -> Result<(), JsValue> {
         glass_gfx,
         frame_gfx,
         glass: LiquidGlass::new(),
+        hero: HeroGlass::new(),
         overlay,
         hud,
         a11y,
@@ -1981,6 +2034,30 @@ fn spawn_asset_loader(app: Rc<RefCell<App>>, wake: Rc<dyn Fn()>, start_ms: f64) 
             update_bar();
             wake();
         }
+
+        // Liquid glass name: the SDF texture and its geometry, after the first paint and the meshes.
+        {
+            let (gl, tex) = {
+                let st = app.borrow();
+                (st.gl.clone(), st.glass_gfx.hero_tex)
+            };
+            let (a, wk) = (app.clone(), wake.clone());
+            load_image_checked(
+                gl,
+                tex,
+                "/assets/hero/name_sdf.png",
+                Box::new(move |ok| {
+                    a.borrow_mut().hero.set_texture_loaded(ok);
+                    wk();
+                }),
+            );
+            if let Ok(bytes) = fetch_bytes("/assets/hero/name_sdf.json").await {
+                if let Ok(meta) = serde_json::from_slice::<HeroMeta>(&bytes) {
+                    app.borrow_mut().hero.set_meta(meta);
+                    wake();
+                }
+            }
+        }
     });
 }
 
@@ -2119,6 +2196,7 @@ fn bind_events(
                 st.cam.inertia_vel = DVec2::ZERO;
                 st.input.pointer_px = px;
                 st.input.pointer_inside = true;
+                st.hero.tap = Some(px);
 
                 if st.overlay.sheet_open {
                     let App { glass, overlay, .. } = &mut *st;
@@ -2170,6 +2248,7 @@ fn bind_events(
                 } else {
                     st.input.pointer_px = px;
                     st.input.pointer_inside = true;
+                    st.parallax.pointer_moved();
 
                     match st.input.mode {
                         GestureMode::PressedNode { node_id, start_px, .. } => {
@@ -2344,6 +2423,45 @@ fn bind_events(
         cb.forget();
     }
 
+    // Pointer leaves the window: parallax returns to rest
+    {
+        let a = app.clone();
+        let cb = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| {
+            let gone = js_sys::Reflect::get(&e, &"relatedTarget".into()).map(|v| v.is_null()).unwrap_or(false);
+            if gone {
+                a.borrow_mut().parallax.pointer_left();
+            }
+        });
+        win.add_event_listener_with_callback("mouseout", cb.as_ref().unchecked_ref())?;
+        cb.forget();
+    }
+
+    // Device orientation drives parallax on touch devices (read through Reflect, no extra web-sys types)
+    let (gyro_on, calm_pref) = {
+        let st = app.borrow();
+        (query_is_touch(&win), st.reduced_motion)
+    };
+    if gyro_on && !calm_pref {
+        let a = app.clone();
+        let cb = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| {
+            let get = |k: &str| js_sys::Reflect::get(&e, &k.into()).ok().and_then(|v| v.as_f64());
+            if let (Some(beta), Some(gamma)) = (get("beta"), get("gamma")) {
+                // Screen rotation in degrees, so landscape maps the sensor axes to the screen axes.
+                let angle = web_sys::window()
+                    .and_then(|w| {
+                        let screen = js_sys::Reflect::get(&w, &"screen".into()).ok()?;
+                        let o = js_sys::Reflect::get(&screen, &"orientation".into()).ok()?;
+                        js_sys::Reflect::get(&o, &"angle".into()).ok()?.as_f64()
+                            .or_else(|| js_sys::Reflect::get(&w, &"orientation".into()).ok()?.as_f64())
+                    })
+                    .unwrap_or(0.0);
+                a.borrow_mut().parallax.on_orientation(beta, gamma, angle);
+            }
+        });
+        win.add_event_listener_with_callback("deviceorientation", cb.as_ref().unchecked_ref())?;
+        cb.forget();
+    }
+
     // Touch events (one-finger pan, two-finger pinch + pan, tap)
     {
         let a = app.clone();
@@ -2359,11 +2477,13 @@ fn bind_events(
                     st.fast_forward_opening();
                     st.opening.camera_started = true;
                     st.cam.inertia_vel = DVec2::ZERO;
+                    st.parallax.on_touch_start(now);
 
                     let touches = e.touches();
                     if touches.length() == 1 {
                         if let Some(t) = touches.item(0) {
                             let px = DVec2::new(t.client_x() as f64, t.client_y() as f64);
+                            st.hero.tap = Some(px);
                             let hit = hit_test_nodes(
                                 &st.world,
                                 &st.cam,
@@ -2476,6 +2596,7 @@ fn bind_events(
             {
                 let mut st_guard = a.borrow_mut();
                 let st = &mut *st_guard;
+                st.parallax.on_touch_end();
                 st.cam.release_zoom_overshoot();
                 match st.input.mode {
                     GestureMode::PressedNode { node_id, .. } => {

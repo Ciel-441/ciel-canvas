@@ -13,7 +13,7 @@ MB = 1024 * 1024
 
 BUDGETS = {
     "wasm": 1 * MB,
-    "js": 30 * KB,
+    "js": 34 * KB,  # raised from 30 KB for the X-ray, particle and spatial passes (WebGL2 transform feedback glue)
     "meshes": 400 * KB,
     "matcap_each": 40 * KB,
     "fonts": 90 * KB,
@@ -71,6 +71,11 @@ def main() -> int:
     shot_files = find_files(shots_dir, "*.*")
     shot_max = max((os.path.getsize(p) for p in shot_files), default=0)
 
+    hero_dir = os.path.join(DIST, "assets", "hero")
+    if not os.path.isdir(hero_dir):
+        hero_dir = os.path.join(ROOT, "assets", "hero")
+    hero_total = sum(os.path.getsize(p) for p in find_files(hero_dir, "*.*"))
+
     index_path = os.path.join(DIST, "index.html")
     index_size = os.path.getsize(index_path) if os.path.isfile(index_path) else 0
     css_files = find_files(DIST, "*.css")
@@ -89,6 +94,7 @@ def main() -> int:
         + matcap_total
         + mesh_total
         + avatar_size
+        + hero_total
         + content_size
     )
 
