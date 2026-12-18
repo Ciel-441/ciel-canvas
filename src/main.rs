@@ -57,13 +57,14 @@ const LEVEL0_MESHES: &[&str] = &[
     "frame.cmsh",
     "csotic_solid.cmsh",
     "uip_solid.cmsh",
+    "kiln_solid.cmsh",
+    "ingrassia_solid.cmsh",
 ];
 
 /// Coin-face textures by object kind (see `kind_to_int`).
 const FACE_TEXTURES: &[(usize, &str)] = &[
     (0, "/assets/avatar.webp"),
     (2, "/assets/logos/kiln.webp"),
-    (3, "/assets/logos/skills.webp"),
     (4, "/assets/logos/csotic.webp"),
     (5, "/assets/logos/ingrassia.webp"),
     (6, "/assets/logos/uip.webp"),

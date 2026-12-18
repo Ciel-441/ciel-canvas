@@ -25,7 +25,16 @@ const SHAPE_SIDE: i32 = 128;
 const SHAPE_SAMPLES: usize = (SHAPE_SIDE * SHAPE_SIDE) as usize;
 
 /// Shape slots: 0 is the nebula, the rest are the top-level meshes by name.
-const SHAPE_MESHES: [&str; 5] = ["coin", "salivo_blades", "frame.cmsh", "csotic_solid.cmsh", "uip_solid.cmsh"];
+const SHAPE_MESHES: [&str; 8] = [
+    "coin",
+    "salivo_blades",
+    "skills_brackets",
+    "frame.cmsh",
+    "csotic_solid.cmsh",
+    "uip_solid.cmsh",
+    "kiln_solid.cmsh",
+    "ingrassia_solid.cmsh",
+];
 
 /// Where the field is centered and what it forms, in root world units (y down, like the world).
 #[derive(Clone, Copy, PartialEq)]
@@ -223,6 +232,7 @@ impl Particles {
         shapes[0] = Some(upload_shape(gl, &nebula_samples())?);
         shapes[1] = Some(upload_shape(gl, &mesh_samples(&super::procgen::coin()))?);
         shapes[2] = Some(upload_shape(gl, &mesh_samples(&super::procgen::salivo_blades()))?);
+        shapes[3] = Some(upload_shape(gl, &mesh_samples(&super::procgen::skills_brackets()))?);
 
         unsafe {
             let bufs = [gl.create_buffer().map_err(|e| e.to_string())?, gl.create_buffer().map_err(|e| e.to_string())?];

@@ -328,7 +328,7 @@
       "x": -440.0,
       "y": 190.0,
       "radius": 84.0,
-      "mesh": "coin",
+      "mesh": "kiln_solid.cmsh",
       "body": [
         "Kiln is Salivo's own native backend. It turns the compiler's low-level code into machine code without LLVM: its own instruction selection, register allocator, optimizer and encoders, and its own PE, ELF and Mach-O linkers.",
         "It ships in every 1.1.29 installer. Kiln checks its own output, and every build is compared against LLVM: random programs must print exactly the same through both backends."
@@ -566,7 +566,7 @@
       "x": -250.0,
       "y": 330.0,
       "radius": 84.0,
-      "mesh": "coin",
+      "mesh": "skills_brackets",
       "body": [
         "The tools I reach for, grouped by where they sit. No percentages: ask me about any of them."
       ],
@@ -983,7 +983,7 @@
       "x": 440.0,
       "y": 190.0,
       "radius": 84.0,
-      "mesh": "coin",
+      "mesh": "ingrassia_solid.cmsh",
       "body": [
         "A communication workstation for people who can't speak or hear easily. It turns picture and word choices into spoken sentences, and it works fully offline: no cloud and no tracking.",
         "Speech falls back from a native Rust engine to the browser's voices. A grammar engine rewrites Hindi and German sentences to match the speaker's gender, and caregivers can lock settings behind a PIN."

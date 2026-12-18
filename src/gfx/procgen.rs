@@ -282,3 +282,59 @@ pub fn salivo_blades() -> ParsedMesh {
     let shift = -bot.iter().chain(top.iter()).map(|p| p.y).fold(f32::MAX, f32::min);
     b.finish(shift)
 }
+
+/// Code brackets `</>` as three chamfered 3D bars: `<` and `>` = body (sky), `/` = accent.
+pub fn skills_brackets() -> ParsedMesh {
+    let mut left = vec![
+        Vec2::new(-0.36, 0.56),
+        Vec2::new(-0.96, 0.0),
+        Vec2::new(-0.36, -0.56),
+        Vec2::new(-0.25, -0.44),
+        Vec2::new(-0.714, 0.0),
+        Vec2::new(-0.25, 0.44),
+    ];
+    let mut right = vec![
+        Vec2::new(0.36, 0.56),
+        Vec2::new(0.25, 0.44),
+        Vec2::new(0.714, 0.0),
+        Vec2::new(0.25, -0.44),
+        Vec2::new(0.36, -0.56),
+        Vec2::new(0.96, 0.0),
+    ];
+    let mut slash = vec![
+        Vec2::new(0.1116, 0.6440),
+        Vec2::new(-0.2684, -0.5960),
+        Vec2::new(-0.1116, -0.6440),
+        Vec2::new(0.2684, 0.5960),
+    ];
+
+    let reach = left
+        .iter()
+        .chain(right.iter())
+        .chain(slash.iter())
+        .map(|p| p.length())
+        .fold(0.0_f32, f32::max);
+    let s = 0.84 / reach;
+    for p in left.iter_mut().chain(right.iter_mut()).chain(slash.iter_mut()) {
+        *p *= s;
+    }
+    for poly in [&mut left, &mut right, &mut slash] {
+        if signed_area(poly) < 0.0 {
+            poly.reverse();
+        }
+    }
+
+    let mut b = Builder::new();
+    let h = 0.105;
+    let c = 0.026;
+    extrude(&mut b, &left, h, c, 0.0);
+    extrude(&mut b, &right, h, c, 0.0);
+    extrude(&mut b, &slash, h, c, 0.5);
+    let shift = -left
+        .iter()
+        .chain(right.iter())
+        .chain(slash.iter())
+        .map(|p| p.y)
+        .fold(f32::MAX, f32::min);
+    b.finish(shift)
+}

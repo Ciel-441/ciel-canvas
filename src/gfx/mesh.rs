@@ -330,10 +330,16 @@ fn material_for(kind: i32) -> Material {
             acc_rce: [0.16, 0.9, 0.0],
             face_mode: 0,
         },
-        2 => coin_material(0xF97316),           // Kiln: ember orange
-        3 => coin_material(0x9CC3FF),           // skills: sky
+        2 => solid_logo_material([0.74, 0.30, 0.10]), // Kiln: white/ember artwork front, burnt-ember sides
+        3 => Material {                         // skills: sky-blue brackets + bright silver-sky slash
+            body: [0.46, 0.68, 0.98, 0.62],
+            body_rc: [0.20, 0.9],
+            acc: [0.88, 0.94, 1.0, 0.88],
+            acc_rce: [0.14, 1.0, 0.20],
+            face_mode: 0,
+        },
         4 => solid_logo_material([0.36, 0.07, 0.30]), // Csotic: the logo itself, plum sides
-        5 => coin_material(0xE11D2A),           // Ingrassia: its logo's red
+        5 => solid_logo_material([0.52, 0.06, 0.09]), // Ingrassia: faceted red/silver front, crimson sides
         6 => solid_logo_material([0.50, 0.05, 0.27]), // UIP: the logo itself, deep pink sides
         7 => Material {                         // frame: gunmetal easel, champagne moulding
             body: [0.10, 0.11, 0.135, 0.75],
@@ -384,6 +390,7 @@ impl MeshRenderer {
         let mut meshes = HashMap::new();
         meshes.insert("coin".to_string(), GpuMesh::upload(gl, &super::procgen::coin())?);
         meshes.insert("salivo_blades".to_string(), GpuMesh::upload(gl, &super::procgen::salivo_blades())?);
+        meshes.insert("skills_brackets".to_string(), GpuMesh::upload(gl, &super::procgen::skills_brackets())?);
 
         unsafe {
             Ok(Self {
