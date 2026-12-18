@@ -27,6 +27,8 @@ Run `check_budget.py` after a release build: a `trunk serve` build is unoptimize
 
 Open `/?parallax-debug` (or `/?parallax-debug#salivo`) to hold the depth parallax at a fixed offset; it is how screenshots check the mesh tilt in a headless browser.
 
+Open `/?xray` to start in the X-ray view (press `X` or use the X-ray button anywhere else), and `/?perf-log` to log the frame-time average, quality step and particle count to the console once, 10 s after load.
+
 All text lives in `content/content.json`. After editing it, run `tools/gen_static.py` again.
 
 ## Layout

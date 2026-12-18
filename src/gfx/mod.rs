@@ -6,12 +6,20 @@ pub mod glass;
 pub mod grid;
 pub mod hero;
 pub mod mesh;
+pub mod particles;
 pub mod procgen;
 pub mod schematic;
 pub mod shadow;
 pub mod tree;
+pub mod xray;
 
 pub fn compile_program(gl: &glow::Context, vert_src: &str, frag_src: &str) -> Result<glow::Program, String> {
+    compile_program_tf(gl, vert_src, frag_src, &[])
+}
+
+/// Like `compile_program`, but records the named vertex outputs into transform feedback buffers
+/// (interleaved, in the order given) before the program is linked.
+pub fn compile_program_tf(gl: &glow::Context, vert_src: &str, frag_src: &str, varyings: &[&str]) -> Result<glow::Program, String> {
     unsafe {
         let vs = gl.create_shader(glow::VERTEX_SHADER).map_err(|e| e.to_string())?;
         gl.shader_source(vs, vert_src);
@@ -35,6 +43,9 @@ pub fn compile_program(gl: &glow::Context, vert_src: &str, frag_src: &str) -> Re
         let prog = gl.create_program().map_err(|e| e.to_string())?;
         gl.attach_shader(prog, vs);
         gl.attach_shader(prog, fs);
+        if !varyings.is_empty() {
+            gl.transform_feedback_varyings(prog, varyings, glow::INTERLEAVED_ATTRIBS);
+        }
         gl.link_program(prog);
         gl.delete_shader(vs);
         gl.delete_shader(fs);

@@ -25,6 +25,7 @@ mod overlay;
 mod perf;
 mod route;
 mod world;
+mod xray;
 
 use a11y::A11yOutline;
 use camera::{Camera, Viewport};
@@ -37,10 +38,12 @@ use gfx::mesh::{
     fetch_bytes, load_image_checked, load_image_to_texture, parse_cmsh, rotation_from_euler, GpuMesh, LineRenderer,
     MeshDrawParams, MeshRenderer,
 };
+use gfx::particles::{Anchor, Particles};
 use gfx::schematic::SchematicRenderer;
 use gfx::shadow::ShadowRenderer;
-use gfx::tree::{branch_index_for_kind, TreeDrawParams, TreeRenderer};
-use gfx::PipelineTargets;
+use gfx::tree::{branch_index_for_kind, color_for_kind, TreeDrawParams, TreeRenderer};
+use gfx::xray::{LayerDraw, XrayRenderer};
+use gfx::{PipelineTargets, RenderTarget};
 use hud::Hud;
 use input::{find_magnetic_target, hit_test_nodes, GestureMode, InputState};
 use motion::{ease, FollowSpring, Tween};
@@ -48,6 +51,7 @@ use overlay::Overlay;
 use parallax::Parallax;
 use perf::PerfMonitor;
 use world::{NodeId, ObjectKind, World};
+use xray::{Xray, XrayTargets, LAYERS, LAYER_INFO, LAYER_TINT};
 
 const LEVEL0_MESHES: &[&str] = &[
     "frame.cmsh",
@@ -237,6 +241,15 @@ struct App {
     frame_gfx: FrameRenderer,
     glass: LiquidGlass,
     hero: HeroGlass,
+    /// GPU particle field: nebula at the root, a shell around the focused project (U3).
+    particles: Particles,
+    /// Last frame's step in seconds, for the particle simulation.
+    frame_dt_sec: f64,
+    /// `?perf-log`: log the PerfMonitor average once, this many ms after start.
+    perf_log_at: Option<f64>,
+    /// X-ray exploded view of the render passes (U4) and its card renderer.
+    xray: Xray,
+    xray_gfx: XrayRenderer,
 
     // UI layers
     overlay: Overlay,
@@ -355,6 +368,121 @@ impl App {
         self.frame_gfx.resize(&self.gl, fw, fh);
         self.glass.resize_open_panel(vp, None);
         self.overlay.mark_hero_dirty();
+        // X-ray targets follow the canvas size; they are recreated on the next frame while open.
+        if let Some(xt) = self.xray.targets.take() {
+            xt.destroy(&self.gl);
+        }
+    }
+
+    /// Create the X-ray's grid-only and final targets (half resolution on phones and at quality step 3+),
+    /// and write each layer's label: shaders and resolution.
+    fn ensure_xray_targets(&mut self, pw: i32, ph: i32) {
+        let scale = if self.vp.is_phone() || self.perf.quality_step >= 3 { 0.5 } else { 1.0 };
+        let (w, h) = (((pw as f64) * scale).round() as i32, ((ph as f64) * scale).round() as i32);
+        if let Some(xt) = &self.xray.targets {
+            if xt.grid.width == w.max(1) && xt.grid.height == h.max(1) {
+                return;
+            }
+        }
+        if let Some(xt) = self.xray.targets.take() {
+            xt.destroy(&self.gl);
+        }
+        let (Ok(grid), Ok(final_)) = (RenderTarget::new(&self.gl, w, h, false), RenderTarget::new(&self.gl, w, h, false)) else {
+            return;
+        };
+        let t = &self.targets;
+        let half = if scale < 1.0 { " (1/2)" } else { "" };
+        let frac = |n: i32| format!(" (1/{n})");
+        let sizes: [(i32, i32, String); LAYERS] = [
+            (grid.width, grid.height, half.to_string()),
+            (t.back.width, t.back.height, String::new()),
+            (t.back_blur_a.width, t.back_blur_a.height, frac(2)),
+            (t.focus.width, t.focus.height, String::new()),
+            (t.scene.width, t.scene.height, String::new()),
+            (t.frost_a.width, t.frost_a.height, frac(t.frost_div)),
+            (final_.width, final_.height, half.to_string()),
+        ];
+        let metas: [String; LAYERS] = std::array::from_fn(|i| {
+            let (w, h, f) = &sizes[i];
+            format!("{} · {w} × {h}{f}", LAYER_INFO[i].1)
+        });
+        self.xray.set_layer_meta(&metas);
+        self.xray.targets = Some(XrayTargets { grid, final_, scale });
+    }
+
+    /// Present the X-ray: the seven pass textures as cards in 3D, back to front, with flow lines between them.
+    fn present_xray(&mut self, pw: i32, ph: i32, res_px: (f32, f32)) -> u32 {
+        let gl = self.gl.clone();
+        let Some(xt) = &self.xray.targets else { return 0 };
+        let t = &self.targets;
+        let texes = [xt.grid.color, t.back.color, t.back_blur_a.color, t.focus.color, t.scene.color, t.frost_a.color, xt.final_.color];
+        let opaque = [true, false, false, false, true, true, true];
+        let final_tex = xt.final_.color;
+        unsafe {
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            gl.viewport(0, 0, pw, ph);
+            gl.clear_color(0.027, 0.031, 0.047, 1.0);
+            gl.clear(glow::COLOR_BUFFER_BIT);
+        }
+        let pose = self.xray.pose(self.vp, false);
+        self.xray.record_pose(&pose);
+        // Back to front by distance from the camera (clip w); stable, so equal depths keep pass order.
+        let mut order: [usize; LAYERS] = std::array::from_fn(|i| i);
+        let dist = |i: usize| (pose.view_proj * pose.models[i] * glam::Vec4::new(0.0, 0.0, 0.0, 1.0)).w;
+        order.sort_by(|&a, &b| dist(b).partial_cmp(&dist(a)).unwrap_or(std::cmp::Ordering::Equal));
+        let hot = self.xray.hot();
+        let e = pose.e;
+        let mut draws = 0;
+        for &i in &order {
+            let dim = if hot.is_some() && hot != Some(i) { 0.5 } else { 1.0 };
+            self.xray_gfx.draw(
+                &gl,
+                &LayerDraw {
+                    tex: texes[i],
+                    mvp: pose.view_proj * pose.models[i],
+                    alpha: 1.0 - (1.0 - dim) * e,
+                    card: if opaque[i] { 0.0 } else { e },
+                    border: e * if hot == Some(i) { 1.8 } else { 0.8 },
+                    opaque: opaque[i],
+                    tint: LAYER_TINT[i],
+                },
+            );
+            draws += 1;
+        }
+        // Flow lines: from each card's center to the next, arching upward
+        if e > 0.01 {
+            for i in 0..LAYERS - 1 {
+                let c0 = glam::Vec3::new(0.0, 0.0, pose.z[i]);
+                let c1 = glam::Vec3::new(0.0, 0.0, pose.z[i + 1]);
+                let mid = (c0 + c1) * 0.5 + glam::Vec3::new(0.0, 0.42, 0.0);
+                let pts = [c0, mid, c1].map(|p| Xray::project(pose.view_proj, p, self.vp));
+                if let [Some(a), Some(b), Some(c)] = pts {
+                    // The hairline shader draws paper at 8% per unit of opacity: 9 makes a bright flow line.
+                    self.lines.draw_quadratic(&gl, a * self.dpr, b * self.dpr, c * self.dpr, res_px, self.dpr, 9.0 * e);
+                    draws += 1;
+                }
+            }
+        }
+        // Reduced motion: the normal frame fades over the exploded view
+        let cover = self.xray.cover();
+        if cover > 0.001 {
+            let flat = self.xray.pose(self.vp, true);
+            self.xray_gfx.draw(
+                &gl,
+                &LayerDraw {
+                    tex: final_tex,
+                    mvp: flat.view_proj * flat.models[LAYERS - 1],
+                    alpha: cover,
+                    card: 0.0,
+                    border: 0.0,
+                    opaque: true,
+                    tint: [0.0; 3],
+                },
+            );
+            draws += 1;
+        }
+        self.xray.update_labels(self.vp, &pose, true);
+        draws
     }
 
     fn mark_activity(&mut self, now_ms: f64) {
@@ -878,6 +1006,7 @@ impl App {
         let dt_ms = raw_dt_ms.min(50.0);
         self.last_frame_ms = now_ms;
         let dt_sec = dt_ms * 0.001;
+        self.frame_dt_sec = dt_sec;
 
         // Optional debug 12-level zoom test (Section 5.2)
         if self.debug_zoom_active {
@@ -1025,6 +1154,13 @@ impl App {
             self.kiln_ember_sleep.to(0.0, 600.0);
         }
 
+        animating |= self.xray.step(raw_dt_ms);
+        if !self.xray.active() {
+            if let Some(xt) = self.xray.targets.take() {
+                xt.destroy(&self.gl);
+            }
+        }
+
         let (glass_anim, _settled, absorb_flash) = self.glass.step(raw_dt_ms);
         animating |= glass_anim;
         if absorb_flash {
@@ -1086,6 +1222,18 @@ impl App {
         self.render_gl(now_ms, moving);
         let draw_ms = performance_now() - t_draw_start;
         self.perf.record_frame(draw_ms.max(dt_ms * 0.25), now_ms);
+        if let Some(at) = self.perf_log_at {
+            if now_ms - self.start_ms >= at {
+                self.perf_log_at = None;
+                log_line(&format!(
+                    "perf-log: avg {:.2} ms, {:.0} fps, quality step {}, particles {}",
+                    self.perf.avg_ms,
+                    self.perf.fps,
+                    self.perf.quality_step,
+                    self.particles.active_count()
+                ));
+            }
+        }
 
         // Apply automatic quality step DPR resize if quality step changed
         if let Some(win) = web_sys::window() {
@@ -1107,9 +1255,38 @@ impl App {
         let ph = (self.vp.height * self.dpr).round() as i32;
         let res_px = (pw as f32, ph as f32);
         let mut draws: u32 = 0;
+        let xray_on = self.xray.active();
+        if xray_on {
+            self.ensure_xray_targets(pw, ph);
+        }
 
         // 0. Update recursive frame feedback texture with root overview once per frame (Section 12.3)
         self.render_recursive_frame_pass(now_ms);
+
+        // 0b. Particle simulation step (transform feedback, no framebuffer writes)
+        let anchor = self.particle_anchor();
+        self.particles.set_anchor(anchor);
+        let anchor_css = self.cam.world_to_screen(&self.world, 0, anchor.center, self.vp);
+        let anchor_r_css = anchor.radius * self.cam.scale;
+        let p_alpha = self.particles.update(
+            &gl,
+            self.frame_dt_sec,
+            (now_ms - self.start_ms) * 0.001,
+            self.input.pointer_inside.then_some(self.input.pointer_px),
+            (anchor_css, anchor_r_css),
+            self.reduced_motion,
+            self.perf.quality_step,
+        );
+        draws += 1;
+        let p_cols = self.particle_colors(anchor);
+        // Same look at any count and size: dim the field when particles crowd into a small screen area
+        let density = self.particles.active_count() as f64 / (std::f64::consts::PI * anchor_r_css.max(40.0).powi(2));
+        let p_alpha = p_alpha
+            * (0.2 / density.max(1e-6)).min(1.0) as f32
+            * if anchor.key.is_none() { 0.8 * self.opening.grid_alpha as f32 } else { 0.85 };
+        let p_center = ((anchor_css.x * self.dpr) as f32, (anchor_css.y * self.dpr) as f32);
+        let p_radius = (anchor_r_css * self.dpr) as f32;
+        let particles_in_focus = self.focused_node.is_some() && self.dof_radius.current > 0.05;
 
         // 1. Render Back layer into B
         unsafe {
@@ -1142,6 +1319,12 @@ impl App {
             },
         );
         draws += 1;
+
+        // Particles sit behind the nodes: in the back layer at the root, in the focus layer when focused
+        if !particles_in_focus {
+            self.particles.draw(&gl, p_center, p_radius, res_px, self.dpr as f32, p_cols, p_alpha);
+            draws += 1;
+        }
 
         // Precompute optional focused architectural blueprint info for focus/back pass
         let sch_params = self.focused_node.and_then(|fid| {
@@ -1219,6 +1402,11 @@ impl App {
             gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
         }
         let mut drew_focus_sch = false;
+        if particles_in_focus {
+            self.particles.draw(&gl, p_center, p_radius, res_px, self.dpr as f32, p_cols, p_alpha);
+            draws += 1;
+            drew_focus_sch = true;
+        }
         if self.dof_radius.current > 0.05 {
             if let Some((skind, scenter, sr, sop)) = sch_params {
                 self.schematic.draw(
@@ -1249,13 +1437,14 @@ impl App {
         } else {
             0.0
         };
-        if dof_r > 0.1 {
+        // The X-ray shows the depth-of-field pass even when the composite does not use it
+        if dof_r > 0.1 || xray_on {
             self.blur.dual_kawase(
                 &gl,
                 &self.targets.back,
                 &self.targets.back_blur_a,
                 &self.targets.back_blur_b,
-                dof_r,
+                if dof_r > 0.1 { dof_r } else { (6.0 * self.dpr) as f32 },
                 4,
             );
             draws += 4;
@@ -1276,6 +1465,19 @@ impl App {
             self.opening.grid_alpha,
         );
         draws += 1;
+        // X-ray: the grid on its own, for the Grid card
+        if let Some(xt) = &self.xray.targets {
+            unsafe {
+                gl.bind_framebuffer(glow::FRAMEBUFFER, Some(xt.grid.fbo));
+                gl.viewport(0, 0, xt.grid.width, xt.grid.height);
+            }
+            self.grid.draw(&gl, &self.cam, &self.world, self.vp, self.dpr * xt.scale, self.dawn_blend.current, self.opening.grid_alpha);
+            draws += 1;
+            unsafe {
+                gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.targets.scene.fbo));
+                gl.viewport(0, 0, self.targets.scene.width, self.targets.scene.height);
+            }
+        }
 
         unsafe {
             gl.enable(glow::BLEND);
@@ -1307,7 +1509,7 @@ impl App {
         }
 
         // 5. Frost S -> frost_a (4 Kawase passes)
-        if self.glass.alpha > 0.005 || self.glass.sheet_alpha > 0.005 {
+        if self.glass.alpha > 0.005 || self.glass.sheet_alpha > 0.005 || xray_on {
             self.blur.dual_kawase(
                 &gl,
                 &self.targets.scene,
@@ -1319,22 +1521,89 @@ impl App {
             draws += 4;
         }
 
-        // 6. Glass + Present to default framebuffer
-        unsafe {
-            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
-            gl.viewport(0, 0, pw, ph);
+        // 6. Glass + Present to default framebuffer (X-ray: into its final target, then present the cards)
+        if let Some(xt) = self.xray.targets.as_ref().filter(|_| xray_on) {
+            let (fw, fh) = (xt.final_.width, xt.final_.height);
+            let scale = xt.scale;
+            unsafe {
+                gl.bind_framebuffer(glow::FRAMEBUFFER, Some(xt.final_.fbo));
+                gl.viewport(0, 0, fw, fh);
+            }
+            self.glass_gfx.draw(
+                &gl,
+                self.targets.scene.color,
+                self.targets.frost_a.color,
+                (fw as f32, fh as f32),
+                (self.dpr * scale) as f32,
+                &self.glass,
+                &self.hero,
+            );
+            draws += 1;
+            draws += self.present_xray(pw, ph, res_px);
+        } else {
+            unsafe {
+                gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+                gl.viewport(0, 0, pw, ph);
+            }
+            self.glass_gfx.draw(
+                &gl,
+                self.targets.scene.color,
+                self.targets.frost_a.color,
+                res_px,
+                self.dpr as f32,
+                &self.glass,
+                &self.hero,
+            );
+            draws += 1;
         }
-        self.glass_gfx.draw(
-            &gl,
-            self.targets.scene.color,
-            self.targets.frost_a.color,
-            res_px,
-            self.dpr as f32,
-            &self.glass,
-            &self.hero,
-        );
-        draws += 1;
         self.perf.draw_calls = draws;
+    }
+
+    /// Where the particle field sits: the nebula around the name at the root, otherwise a shell around the
+    /// focused node shaped like its top-level project's mesh.
+    fn particle_anchor(&self) -> Anchor {
+        match self.focused_node {
+            Some(fid) if fid != 0 => {
+                let n = self.world.node(fid);
+                let top = self.top_level_of(fid);
+                Anchor {
+                    key: Some(fid),
+                    center: self.cam.point_to_ancestor(&self.world, n.parent.unwrap_or(0), 0, n.local_pos),
+                    radius: n.local_radius * 1.6,
+                    shape: Particles::shape_for_mesh(&self.world.node(top).mesh_name),
+                    spin_dps: -6.0,
+                }
+            }
+            _ => Anchor {
+                key: None,
+                center: self.world.name_pos,
+                radius: 600.0,
+                shape: 0,
+                spin_dps: 2.4,
+            },
+        }
+    }
+
+    /// The depth-1 ancestor of a node (the project a part belongs to).
+    fn top_level_of(&self, mut id: NodeId) -> NodeId {
+        while self.world.node(id).depth > 1 {
+            match self.world.node(id).parent {
+                Some(p) => id = p,
+                None => break,
+            }
+        }
+        id
+    }
+
+    /// Two particle colors from the glows the tree uses: sky and violet at the root, the project's accent otherwise.
+    fn particle_colors(&self, a: Anchor) -> ([f32; 3], [f32; 3]) {
+        match a.key {
+            None => (color_for_kind(ObjectKind::About), color_for_kind(ObjectKind::Frame)),
+            Some(fid) => {
+                let c = color_for_kind(self.world.node(self.top_level_of(fid)).kind);
+                (c, [c[0] * 0.45 + 0.55, c[1] * 0.45 + 0.55, c[2] * 0.45 + 0.55])
+            }
+        }
     }
 
     fn render_recursive_frame_pass(&mut self, now_ms: f64) {
@@ -1561,6 +1830,24 @@ fn kind_to_int(k: ObjectKind) -> i32 {
     }
 }
 
+/// Touch positions in CSS px (at most two are used).
+fn touch_points(e: &TouchEvent) -> Vec<DVec2> {
+    let t = e.touches();
+    (0..t.length().min(2)).filter_map(|i| t.item(i)).map(|p| DVec2::new(p.client_x() as f64, p.client_y() as f64)).collect()
+}
+
+/// `console.log` through `Reflect`, so no new `web-sys` feature is needed (debug queries only).
+fn log_line(msg: &str) {
+    let global = js_sys::global();
+    if let Ok(console) = js_sys::Reflect::get(&global, &"console".into()) {
+        if let Ok(f) = js_sys::Reflect::get(&console, &"log".into()) {
+            if let Ok(f) = f.dyn_into::<js_sys::Function>() {
+                let _ = f.call1(&console, &msg.into());
+            }
+        }
+    }
+}
+
 fn activate_no_webgl_fallback(doc: &Document) {
     if let Some(root) = doc.document_element() {
         let _ = root.class_list().add_1("no-webgl");
@@ -1635,6 +1922,8 @@ pub fn start() -> Result<(), JsValue> {
     let blur = BlurRenderer::new(&gl).map_err(|e| JsValue::from_str(&e))?;
     let glass_gfx = GlassRenderer::new(&gl).map_err(|e| JsValue::from_str(&e))?;
     let frame_gfx = FrameRenderer::new(&gl, pw, ph).map_err(|e| JsValue::from_str(&e))?;
+    let particles = Particles::new(&gl, vp.is_phone() || is_touch).map_err(|e| JsValue::from_str(&e))?;
+    let perf_log = win.location().search().map(|q| q.contains("perf-log")).unwrap_or(false);
 
     let mut cam = Camera::new(&world, vp);
     let initial_hash_node = route::resolve_hash(&world);
@@ -1813,6 +2102,41 @@ pub fn start() -> Result<(), JsValue> {
         on_scale_toggle,
     )?;
 
+    let xray_view = Xray::build(&doc, &overlay_root, reduced_motion, {
+        let ac = app_cell.clone();
+        let w = make_wake.clone();
+        Rc::new(move || {
+            if let Some(app_rc) = ac.borrow().as_ref() {
+                app_rc.borrow_mut().xray.close();
+            }
+            w();
+        })
+    })?;
+    let xray_gfx = XrayRenderer::new(&gl).map_err(|e| JsValue::from_str(&e))?;
+    let xray_on_load = win.location().search().map(|q| q.contains("xray")).unwrap_or(false);
+    {
+        // HUD button next to the search pill
+        let chip = doc.create_element("button")?.dyn_into::<HtmlElement>()?;
+        chip.set_class_name("cmdk-chip xray-chip");
+        chip.set_attribute("type", "button")?;
+        chip.set_attribute("aria-label", "X-ray: take the renderer apart (X)")?;
+        chip.set_inner_html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3.5l8 4-8 4-8-4z\"/><path d=\"M4 12l8 4 8-4\"/><path d=\"M4 16.5l8 4 8-4\"/></svg><span>X-ray</span><kbd>X</kbd>");
+        let ac = app_cell.clone();
+        let w = make_wake.clone();
+        let cb = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| {
+            e.stop_propagation();
+            if let Some(app_rc) = ac.borrow().as_ref() {
+                let mut app = app_rc.borrow_mut();
+                let App { doc, xray, .. } = &mut *app;
+                xray.toggle(doc);
+            }
+            w();
+        });
+        chip.add_event_listener_with_callback("click", cb.as_ref().unchecked_ref())?;
+        cb.forget();
+        overlay_root.append_child(&chip)?;
+    }
+
     let a11y = A11yOutline::build(&doc, &world, on_select_node.clone(), on_list_toggle.clone())?;
     let palette = palette::Palette::build(&doc, &overlay_root, &world, {
         let ac = app_cell.clone();
@@ -1880,6 +2204,11 @@ pub fn start() -> Result<(), JsValue> {
         frame_gfx,
         glass: LiquidGlass::new(),
         hero: HeroGlass::new(),
+        particles,
+        frame_dt_sec: 1.0 / 60.0,
+        perf_log_at: perf_log.then_some(10000.0),
+        xray: xray_view,
+        xray_gfx,
         overlay,
         hud,
         a11y,
@@ -1962,6 +2291,12 @@ pub fn start() -> Result<(), JsValue> {
         app.borrow_mut().focus_node(initial_hash_node, false, now);
     }
 
+    if xray_on_load {
+        let mut st = app.borrow_mut();
+        let App { doc, xray, .. } = &mut *st;
+        xray.open_now(doc);
+    }
+
     // Show 1px sky loading bar after 400 ms if assets still loading, and load assets asynchronously
     spawn_asset_loader(app.clone(), wake.clone(), now);
 
@@ -2025,6 +2360,8 @@ fn spawn_asset_loader(app: Rc<RefCell<App>>, wake: Rc<dyn Fn()>, start_ms: f64) 
                 let parsed = parse_cmsh(&bytes).ok();
                 let mut st = app.borrow_mut();
                 if let Some(pm) = parsed {
+                    let gl = st.gl.clone();
+                    st.particles.set_mesh_shape(&gl, name, &pm);
                     if let Ok(gpu) = GpuMesh::upload(&st.gl, &pm) {
                         st.meshes.meshes.insert((*name).to_string(), gpu);
                     }
@@ -2178,6 +2515,19 @@ fn bind_events(
                 e.prevent_default();
                 return;
             }
+            // X-ray open: a drag orbits the cards; its buttons and the HUD chips keep their clicks
+            if a.borrow().xray.active() {
+                let on_ui = e
+                    .target()
+                    .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                    .and_then(|t| t.closest("#xray-root button, .cmdk-chip").ok().flatten())
+                    .is_some();
+                if !on_ui {
+                    a.borrow_mut().xray.pointer_down(DVec2::new(e.client_x() as f64, e.client_y() as f64));
+                }
+                w();
+                return;
+            }
             if let Some(t) = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()) {
                 if t.closest("#glass-panel, #glass-sheet, #hud-root, .obj-label, .sch-tag, #cmdk, #list-view, #a11y-root").ok().flatten().is_some() {
                     return;
@@ -2243,7 +2593,11 @@ fn bind_events(
             let need_wake = {
                 let mut st_guard = a.borrow_mut();
                 let st = &mut *st_guard;
-                if st.list_view {
+                if st.xray.active() {
+                    let vp = st.vp;
+                    st.xray.pointer_move(px, vp);
+                    true
+                } else if st.list_view {
                     false
                 } else {
                     st.input.pointer_px = px;
@@ -2338,6 +2692,13 @@ fn bind_events(
             {
                 let mut st_guard = a.borrow_mut();
                 let st = &mut *st_guard;
+                if st.xray.active() {
+                    let vp = st.vp;
+                    st.xray.pointer_up(px, vp);
+                    drop(st_guard);
+                    w();
+                    return;
+                }
                 match st.input.mode {
                     GestureMode::PressedNode { node_id, .. } => {
                         st.input.mode = GestureMode::Idle;
@@ -2387,6 +2748,17 @@ fn bind_events(
                 if st.list_view {
                     return;
                 }
+                if st.xray.active() {
+                    e.prevent_default();
+                    let mut dy = e.delta_y();
+                    if e.delta_mode() == 1 {
+                        dy *= 16.0;
+                    }
+                    st.xray.wheel(dy.clamp(-140.0, 140.0));
+                    drop(st_guard);
+                    w();
+                    return;
+                }
                 // Allow native scroll only inside scrollable panel body or sheet
                 if let Some(t) = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()) {
                     if t.closest("#glass-panel, #glass-sheet, #list-view, #cmdk").ok().flatten().is_some() {
@@ -2429,7 +2801,9 @@ fn bind_events(
         let cb = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| {
             let gone = js_sys::Reflect::get(&e, &"relatedTarget".into()).map(|v| v.is_null()).unwrap_or(false);
             if gone {
-                a.borrow_mut().parallax.pointer_left();
+                let mut st = a.borrow_mut();
+                st.parallax.pointer_left();
+                st.xray.pointer_left();
             }
         });
         win.add_event_listener_with_callback("mouseout", cb.as_ref().unchecked_ref())?;
@@ -2469,7 +2843,12 @@ fn bind_events(
         let cb = Closure::<dyn FnMut(TouchEvent)>::new(move |e: TouchEvent| {
             let active = {
                 let mut st = a.borrow_mut();
-                if st.list_view {
+                if st.xray.active() {
+                    e.prevent_default();
+                    let pts = touch_points(&e);
+                    st.xray.touch_start(&pts);
+                    true
+                } else if st.list_view {
                     false
                 } else {
                     e.prevent_default();
@@ -2533,7 +2912,12 @@ fn bind_events(
             let active = {
                 let mut st_guard = a.borrow_mut();
                 let st = &mut *st_guard;
-                if st.list_view {
+                if st.xray.active() {
+                    e.prevent_default();
+                    let pts = touch_points(&e);
+                    st.xray.touch_move(&pts);
+                    true
+                } else if st.list_view {
                     false
                 } else {
                     e.prevent_default();
@@ -2597,6 +2981,13 @@ fn bind_events(
                 let mut st_guard = a.borrow_mut();
                 let st = &mut *st_guard;
                 st.parallax.on_touch_end();
+                if st.xray.active() {
+                    let vp = st.vp;
+                    st.xray.touch_end(vp);
+                    drop(st_guard);
+                    w();
+                    return;
+                }
                 st.cam.release_zoom_overshoot();
                 match st.input.mode {
                     GestureMode::PressedNode { node_id, .. } => {
@@ -2730,6 +3121,36 @@ fn bind_events(
                 let mut st_guard = a.borrow_mut();
                 let st = &mut *st_guard;
                 let key = e.key();
+                let typing = st
+                    .doc
+                    .active_element()
+                    .map(|ae| matches!(ae.tag_name().as_str(), "INPUT" | "TEXTAREA") || ae.closest("#cmdk").ok().flatten().is_some())
+                    .unwrap_or(false);
+                if st.xray.open {
+                    // X-ray owns the keyboard while open: X or Esc closes, Tab cycles the passes
+                    match key.as_str() {
+                        "Escape" | "x" | "X" => {
+                            e.prevent_default();
+                            st.xray.close();
+                        }
+                        "Tab" => {
+                            e.prevent_default();
+                            st.xray.cycle_focus(&st.doc, e.shift_key());
+                        }
+                        _ => {}
+                    }
+                    drop(st_guard);
+                    w();
+                    return;
+                }
+                if (key == "x" || key == "X") && !typing && !st.list_view && !st.overlay.sheet_open && !e.ctrl_key() && !e.meta_key() && !e.alt_key() {
+                    e.prevent_default();
+                    let App { doc, xray, .. } = &mut *st;
+                    xray.open_now(doc);
+                    drop(st_guard);
+                    w();
+                    return;
+                }
                 st.fast_forward_opening();
 
                 if ((e.ctrl_key() || e.meta_key()) && (key == "k" || key == "K")) || (key == "/" && !st.list_view) {

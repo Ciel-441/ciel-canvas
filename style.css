@@ -1394,3 +1394,146 @@ kbd {
     transition: none;
   }
 }
+
+/* X-ray exploded pipeline view (U4) */
+.xray-chip {
+  right: calc(max(16px, env(safe-area-inset-right, 16px)) + 276px);
+}
+
+.xray-chip svg {
+  stroke-linejoin: round;
+}
+
+#overlay-root.is-xray > *:not(.xray):not(.xray-chip),
+#overlay-root.is-xray > *:not(.xray):not(.xray-chip) * {
+  visibility: hidden !important;
+}
+
+.xray {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: none;
+  pointer-events: none;
+}
+
+.xray.is-open {
+  display: block;
+}
+
+.xray-close {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top, 16px));
+  left: max(16px, env(safe-area-inset-left, 16px));
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 13px;
+  border-radius: 999px;
+  border: var(--hairline) solid rgba(156, 195, 255, 0.28);
+  background: rgba(14, 17, 26, 0.72);
+  color: var(--paper);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.xray-close kbd {
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: var(--hairline) solid rgba(238, 240, 245, 0.14);
+  background: rgba(238, 240, 245, 0.05);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 16px;
+  color: var(--paper-3);
+}
+
+.xray-hint {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom, 18px));
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 12px;
+  color: var(--paper-3);
+  white-space: nowrap;
+}
+
+.xray-label {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  max-width: min(420px, 70vw);
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: var(--hairline) solid rgba(156, 195, 255, 0.16);
+  background: rgba(10, 12, 20, 0.66);
+  color: var(--paper-2);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 140ms var(--ease), border-color 140ms var(--ease), background 140ms var(--ease);
+}
+
+.xray-label .xray-num {
+  color: var(--paper-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.xray-label .xray-name {
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.xray-label .xray-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--paper-3);
+}
+
+.xray-label.is-hot {
+  border-color: rgba(156, 195, 255, 0.6);
+  background: rgba(20, 26, 44, 0.86);
+}
+
+.xray-label.is-hot .xray-meta {
+  color: var(--paper-2);
+}
+
+.xray-close:focus-visible,
+.xray-label:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .xray-chip {
+    right: calc(max(16px, env(safe-area-inset-right, 16px)) + 176px);
+  }
+  .xray-label {
+    font-size: 10.5px;
+    max-width: 62vw;
+    padding: 3px 7px;
+  }
+  .xray-hint {
+    font-size: 11px;
+    white-space: normal;
+    width: 86vw;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xray-label {
+    transition: none;
+  }
+}

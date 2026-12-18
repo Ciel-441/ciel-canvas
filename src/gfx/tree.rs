@@ -195,7 +195,7 @@ pub fn branch_index_for_kind(k: ObjectKind) -> i32 {
     }
 }
 
-fn color_for_kind(k: ObjectKind) -> [f32; 3] {
+pub fn color_for_kind(k: ObjectKind) -> [f32; 3] {
     match k {
         ObjectKind::About => [0.46, 0.75, 1.00],
         ObjectKind::Salivo => [0.95, 0.16, 0.25],

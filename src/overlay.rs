@@ -12,7 +12,7 @@ use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, HtmlElement};
 
 #[derive(Debug, Clone, Copy)]
-struct CachedTransform {
+pub(crate) struct CachedTransform {
     x: f64,
     y: f64,
     scale: f64,
@@ -1204,6 +1204,7 @@ impl Overlay {
                <div class=\"kbd-row\"><dt><kbd>H</kbd></dt><dd>Fly home to start view</dd></div>\
                <div class=\"kbd-row\"><dt><kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd></dt><dd>Search everything</dd></div>\
                <div class=\"kbd-row\"><dt><kbd>L</kbd></dt><dd>Toggle list view</dd></div>\
+               <div class=\"kbd-row\"><dt><kbd>X</kbd></dt><dd>Take the renderer apart</dd></div>\
                <div class=\"kbd-row\"><dt><kbd>?</kbd></dt><dd>This sheet</dd></div>\
              </dl>"
         ));
@@ -1294,7 +1295,7 @@ fn make_icon_btn(doc: &Document, cls: &str, label: &str, svg: &str) -> Result<Ht
     Ok(b)
 }
 
-fn apply_transform_if_dirty(
+pub(crate) fn apply_transform_if_dirty(
     el: &HtmlElement,
     cache: &mut CachedTransform,
     x: f64,
@@ -1317,8 +1318,9 @@ fn apply_transform_if_dirty(
         cache.y = y;
         cache.scale = scale;
         // mode 0: top-centered under a point, 1: centered on it, 2: right edge at the point, middle,
-        // 3: left edge at the point, middle, 4: bottom-centered above the point
+        // 3: left edge at the point, middle, 4: bottom-centered above the point, 5: bottom-left corner at the point
         let t = match mode {
+            5 => format!("translate3d({x:.1}px, {y:.1}px, 0) translate(0, -100%) scale({scale:.4})"),
             1 => format!("translate3d({x:.1}px, {y:.1}px, 0) translate(-50%, -50%) scale({scale:.4})"),
             2 => format!("translate3d({x:.1}px, {y:.1}px, 0) translate(-100%, -50%) scale({scale:.4})"),
             3 => format!("translate3d({x:.1}px, {y:.1}px, 0) translate(0, -50%) scale({scale:.4})"),
