@@ -13,6 +13,7 @@ Output: assets/logos/<id>.webp, 512 x 512, transparent, logo centered. Needs Pil
 
 import os
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -76,7 +77,33 @@ def main():
         jobs[f"part{i}"] = (part_number(i), 0.46)
     for name, (im, fill) in jobs.items():
         path = os.path.join(OUT, f"{name}.webp")
-        fit(im, fill).save(path, "WEBP", quality=82, method=6)
+        out = fit(im, fill)
+        if name == "kiln":
+            # Clean dark premultiplied halo RGB and center the extruded mask vertically for pixel-exact UV alignment.
+            arr = np.array(out)
+            a = arr[..., 3]
+            rgb = arr[..., :3].copy()
+            valid = a >= 165
+            for _ in range(12):
+                v_f = valid.astype(np.float32)
+                r_f = rgb.astype(np.float32) * v_f[..., None]
+                sum_v = np.zeros_like(v_f)
+                sum_r = np.zeros_like(r_f)
+                for dy, dx in [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)]:
+                    sum_v += np.roll(np.roll(v_f, dy, axis=0), dx, axis=1)
+                    sum_r += np.roll(np.roll(r_f, dy, axis=0), dx, axis=1)
+                fill_mask = (~valid) & (sum_v > 0)
+                rgb[fill_mask] = np.clip(sum_r[fill_mask] / sum_v[fill_mask, None], 0, 255).astype(np.uint8)
+                valid = valid | fill_mask
+            out = Image.fromarray(np.dstack([rgb, a]))
+            ys = np.where(a > 110)[0]
+            if len(ys):
+                dy = round(SIZE / 2 - 0.5 * (ys.min() + ys.max()))
+                if dy != 0:
+                    shifted = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+                    shifted.paste(out, (0, dy))
+                    out = shifted
+        out.save(path, "WEBP", quality=82, method=6)
         print(f"{path}: {os.path.getsize(path)} bytes")
 
 

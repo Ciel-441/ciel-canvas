@@ -101,9 +101,11 @@ def ear_clip(poly):
     return tris
 
 
-def trace(path, eps, min_hole):
+def trace(path, eps, min_hole, alpha_thr=127, blur_sigma=0.0):
     alpha = np.array(Image.open(path).convert("RGBA"))[..., 3]
-    mask = (alpha > 127).astype(np.uint8) * 255
+    if blur_sigma > 0:
+        alpha = cv2.GaussianBlur(alpha, (3, 3), blur_sigma)
+    mask = (alpha > alpha_thr).astype(np.uint8) * 255
     cs, hier = cv2.findContours(mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
     hier = hier[0]
     shapes = []
@@ -126,7 +128,28 @@ def to_mesh(p):
     return ((p[0] / SIZE - 0.5) * 2 * FACE_R, (0.5 - p[1] / SIZE) * 2 * FACE_R + FACE_R)
 
 
-def build(name, eps, min_hole):
+def write_cmsh(name, pos, nrm, glz, idx):
+    if len(pos) > 65535:
+        raise SystemExit(f"{name}: too many vertices ({len(pos)})")
+    out = os.path.join(ROOT, "assets", "meshes", f"{name}_solid.cmsh")
+    with open(out, "wb") as f:
+        f.write(b"CMSH")
+        f.write(struct.pack("<HHII", 1, 1, len(pos), len(idx)))
+        for p in pos:
+            f.write(struct.pack("<3f", *p))
+        for n in nrm:
+            f.write(struct.pack("<3h", *(int(round(max(-1.0, min(1.0, c)) * 32767)) for c in n)))
+        f.write(bytes(glz))
+        f.write(struct.pack(f"<{len(idx)}H", *idx))
+    print(f"{out}: {len(pos)} verts, {len(idx) // 3} tris, {os.path.getsize(out)} bytes")
+
+
+def build_kiln():
+    """Build Kiln preserving the full brush silhouette & tapered tips with front face glaze 255."""
+    build("kiln", eps=1.35, min_hole=40, alpha_thr=110, blur_sigma=0.75, half_depth=0.060)
+
+
+def build(name, eps, min_hole, alpha_thr=127, blur_sigma=0.0, half_depth=HALF_DEPTH):
     src = os.path.join(ROOT, "assets", "logos", f"{name}.webp")
     pos, nrm, glz, idx = [], [], [], []
 
@@ -136,7 +159,7 @@ def build(name, eps, min_hole):
         glz.append(g)
         return len(pos) - 1
 
-    for outer, holes in trace(src, eps, min_hole):
+    for outer, holes in trace(src, eps, min_hole, alpha_thr=alpha_thr, blur_sigma=blur_sigma):
         pts_outer = [to_mesh(p) for p in outer]
         if area(pts_outer) < 0:
             pts_outer.reverse()
@@ -156,10 +179,10 @@ def build(name, eps, min_hole):
                 if ln < 1e-7:
                     continue
                 n = (ey / ln, -ex / ln, 0.0)
-                v0 = vert(a[0], a[1], -HALF_DEPTH, n, 0)
-                v1 = vert(b[0], b[1], -HALF_DEPTH, n, 0)
-                v2 = vert(b[0], b[1], HALF_DEPTH, n, 0)
-                v3 = vert(a[0], a[1], HALF_DEPTH, n, 0)
+                v0 = vert(a[0], a[1], -half_depth, n, 0)
+                v1 = vert(b[0], b[1], -half_depth, n, 0)
+                v2 = vert(b[0], b[1], half_depth, n, 0)
+                v3 = vert(a[0], a[1], half_depth, n, 0)
                 idx += [v0, v1, v2, v0, v2, v3]
 
         # Front and back caps
@@ -168,27 +191,17 @@ def build(name, eps, min_hole):
             rest = [r for r in pts_holes if r is not h]
             merged = bridge(merged, h, rest)
         tris = ear_clip(merged)
-        front = [vert(p[0], p[1], HALF_DEPTH, (0.0, 0.0, 1.0), 255) for p in merged]
-        back = [vert(p[0], p[1], -HALF_DEPTH, (0.0, 0.0, -1.0), 0) for p in merged]
+        front = [vert(p[0], p[1], half_depth, (0.0, 0.0, 1.0), 255) for p in merged]
+        back = [vert(p[0], p[1], -half_depth, (0.0, 0.0, -1.0), 0) for p in merged]
         for a, b, c in tris:
             idx += [front[a], front[b], front[c]]
             idx += [back[a], back[c], back[b]]
 
-    if len(pos) > 65535:
-        raise SystemExit(f"{name}: too many vertices ({len(pos)})")
-    out = os.path.join(ROOT, "assets", "meshes", f"{name}_solid.cmsh")
-    with open(out, "wb") as f:
-        f.write(b"CMSH")
-        f.write(struct.pack("<HHII", 1, 1, len(pos), len(idx)))
-        for p in pos:
-            f.write(struct.pack("<3f", *p))
-        for n in nrm:
-            f.write(struct.pack("<3h", *(int(round(max(-1.0, min(1.0, c)) * 32767)) for c in n)))
-        f.write(bytes(glz))
-        f.write(struct.pack(f"<{len(idx)}H", *idx))
-    print(f"{out}: {len(pos)} verts, {len(idx) // 3} tris, {os.path.getsize(out)} bytes")
+    write_cmsh(name, pos, nrm, glz, idx)
 
 
 if __name__ == "__main__":
     build("csotic", eps=1.2, min_hole=60)
     build("uip", eps=1.0, min_hole=40)
+    build_kiln()
+    build("ingrassia", eps=0.9, min_hole=40)
